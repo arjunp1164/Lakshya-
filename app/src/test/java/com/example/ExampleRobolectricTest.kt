@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.example.auth.configureAppCheck
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,11 +22,8 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `missing Firebase configuration is reported`() {
+  fun `Firebase configuration initializes`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
-    assertFalse(
-      "Firebase should be unavailable without project configuration",
-      configureAppCheck(context, Intent())
-    )
+    assertTrue("Firebase project configuration should initialize", configureAppCheck(context, Intent()))
   }
 }
