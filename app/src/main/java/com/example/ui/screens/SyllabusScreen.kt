@@ -94,19 +94,30 @@ fun SyllabusScreen(
     var showAddChapterDialog by remember { mutableStateOf(false) }
     var showTemplateDialog by remember { mutableStateOf(false) }
     var editingChapter by remember { mutableStateOf<Chapter?>(null) }
+    var completionFilter by remember { mutableStateOf("All") }
 
     val subjectMap = remember(subjects) { subjects.associateBy { it.id } }
 
-    val filteredChapters = remember(chapters, selectedSubjectId, searchQuery) {
+    val filteredChapters = remember(chapters, selectedSubjectId, searchQuery, completionFilter) {
         chapters.filter { ch ->
             val matchesSubject = selectedSubjectId == null || ch.subjectId == selectedSubjectId
             val q = searchQuery.trim()
             val matchesQuery = q.isEmpty() ||
                 ch.title.contains(q, ignoreCase = true) ||
                 subjectMap[ch.subjectId]?.name?.contains(q, ignoreCase = true) == true
-            matchesSubject && matchesQuery
+            val matchesCompletion = when (completionFilter) {
+                "Completed" -> ch.fullyMastered
+                "In progress" -> !ch.fullyMastered
+                else -> true
+            }
+            matchesSubject && matchesQuery && matchesCompletion
         }
     }
+    val inProgressChapters = filteredChapters.filter { !it.fullyMastered }
+    val completedChapters = filteredChapters.filter { it.fullyMastered }
+    val totalStages = chapters.sumOf { it.completedStages }
+    val totalPossibleStages = chapters.size * 4
+    val syllabusProgress = if (totalPossibleStages == 0) 0f else totalStages.toFloat() / totalPossibleStages
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -139,6 +150,48 @@ fun SyllabusScreen(
                         Icon(Icons.Rounded.AutoAwesomeMosaic, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Templates")
+                    }
+                }
+            }
+
+            if (chapters.isNotEmpty()) {
+                item {
+                    LakshyaCard(accentGlow = chapters.all { it.fullyMastered }) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("Syllabus completion", style = MaterialTheme.typography.titleMedium)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "$totalStages / $totalPossibleStages sections",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = extra.primaryAccent
+                                )
+                                Text(
+                                    "${(syllabusProgress * 100).toInt()}%",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { syllabusProgress },
+                                color = extra.primaryAccent,
+                                trackColor = extra.surfaceHigh,
+                                strokeCap = StrokeCap.Round,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                            )
+                            Text(
+                                "${chapters.count { it.fullyMastered }} completed • ${inProgressChapters.size} in progress",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
@@ -206,6 +259,26 @@ fun SyllabusScreen(
                 }
             }
 
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        "All" to chapters.size,
+                        "In progress" to chapters.count { !it.fullyMastered },
+                        "Completed" to chapters.count { it.fullyMastered }
+                    ).forEach { (label, count) ->
+                        FilterChip(
+                            selected = completionFilter == label,
+                            onClick = { completionFilter = label },
+                            label = { Text("$label ($count)") },
+                            modifier = Modifier.testTag("completion_filter_${label.lowercase().replace(' ', '_')}")
+                        )
+                    }
+                }
+            }
+
             if (subjects.isEmpty()) {
                 item {
                     EmptyStatePanel(
@@ -227,18 +300,65 @@ fun SyllabusScreen(
                     )
                 }
             } else {
-                items(filteredChapters, key = { it.id }) { chapter ->
-                    val subject = subjectMap[chapter.subjectId]
-                    val subjectColor = SubjectPaletteColors[(subject?.colorIndex?.toInt() ?: 0).mod(SubjectPaletteColors.size)]
-                    ChapterMasteryCard(
-                        chapter = chapter,
-                        subjectName = subject?.name ?: "General",
-                        subjectColor = subjectColor,
-                        onToggleStage = { stage -> onToggleStage(chapter, stage) },
-                        onEdit = { editingChapter = chapter },
-                        onDelete = { onDeleteChapter(chapter.id) },
-                        onPractice = { onPracticeChapter(chapter, subject?.name ?: "General") }
-                    )
+                if (completionFilter == "All" && inProgressChapters.isNotEmpty()) {
+                    item {
+                        Text(
+                            "In progress (${inProgressChapters.size})",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                    items(inProgressChapters, key = { "progress_${it.id}" }) { chapter ->
+                        val subject = subjectMap[chapter.subjectId]
+                        val subjectColor = SubjectPaletteColors[(subject?.colorIndex?.toInt() ?: 0).mod(SubjectPaletteColors.size)]
+                        ChapterMasteryCard(
+                            chapter = chapter,
+                            subjectName = subject?.name ?: "General",
+                            subjectColor = subjectColor,
+                            onToggleStage = { stage -> onToggleStage(chapter, stage) },
+                            onEdit = { editingChapter = chapter },
+                            onDelete = { onDeleteChapter(chapter.id) },
+                            onPractice = { onPracticeChapter(chapter, subject?.name ?: "General") }
+                        )
+                    }
+                }
+                if (completionFilter == "All" && completedChapters.isNotEmpty()) {
+                    item {
+                        Text(
+                            "Completed chapters (${completedChapters.size})",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(top = 12.dp),
+                            color = extra.primaryAccent
+                        )
+                    }
+                    items(completedChapters, key = { "completed_${it.id}" }) { chapter ->
+                        val subject = subjectMap[chapter.subjectId]
+                        val subjectColor = SubjectPaletteColors[(subject?.colorIndex?.toInt() ?: 0).mod(SubjectPaletteColors.size)]
+                        ChapterMasteryCard(
+                            chapter = chapter,
+                            subjectName = subject?.name ?: "General",
+                            subjectColor = subjectColor,
+                            onToggleStage = { stage -> onToggleStage(chapter, stage) },
+                            onEdit = { editingChapter = chapter },
+                            onDelete = { onDeleteChapter(chapter.id) },
+                            onPractice = { onPracticeChapter(chapter, subject?.name ?: "General") }
+                        )
+                    }
+                }
+                if (completionFilter != "All") {
+                    items(filteredChapters, key = { "${completionFilter}_${it.id}" }) { chapter ->
+                        val subject = subjectMap[chapter.subjectId]
+                        val subjectColor = SubjectPaletteColors[(subject?.colorIndex?.toInt() ?: 0).mod(SubjectPaletteColors.size)]
+                        ChapterMasteryCard(
+                            chapter = chapter,
+                            subjectName = subject?.name ?: "General",
+                            subjectColor = subjectColor,
+                            onToggleStage = { stage -> onToggleStage(chapter, stage) },
+                            onEdit = { editingChapter = chapter },
+                            onDelete = { onDeleteChapter(chapter.id) },
+                            onPractice = { onPracticeChapter(chapter, subject?.name ?: "General") }
+                        )
+                    }
                 }
             }
 

@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,6 +39,23 @@ fun AppUpdateCard() {
     var status by remember { mutableStateOf("Check GitHub Releases for the latest Lakshya APK.") }
     var checking by remember { mutableStateOf(false) }
     var pendingUpdate by remember { mutableStateOf<AppUpdate?>(null) }
+
+    LaunchedEffect(Unit) {
+        checking = true
+        try {
+            val available = AppUpdateRepository.checkForUpdate()
+            update = available
+            status = if (available == null) {
+                "You already have the latest published version."
+            } else {
+                "A new version is available. Download only if you approve."
+            }
+        } catch (_: Exception) {
+            status = "Automatic update check could not run right now."
+        } finally {
+            checking = false
+        }
+    }
 
     fun enqueueDownload(appUpdate: AppUpdate) {
         val manager = context.getSystemService(DownloadManager::class.java)
