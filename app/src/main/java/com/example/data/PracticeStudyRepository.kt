@@ -1,11 +1,21 @@
 package com.example.data
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import org.json.JSONArray
 import org.json.JSONObject
 
 class PracticeStudyRepository(context: Context, uid: String) {
-    private val preferences = context.getSharedPreferences("practice_study_$uid", Context.MODE_PRIVATE)
+    private val applicationContext = context.applicationContext
+    private val preferences = applicationContext.getSharedPreferences("practice_study_$uid", Context.MODE_PRIVATE)
+
+    fun hasInternetConnection(): Boolean {
+        val connectivityManager = applicationContext.getSystemService(ConnectivityManager::class.java)
+        val network = connectivityManager.activeNetwork ?: return false
+        val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
 
     fun summary(nowMillis: Long = System.currentTimeMillis()): PracticeStudySummary {
         val stats = readStats()
@@ -21,6 +31,7 @@ class PracticeStudyRepository(context: Context, uid: String) {
                 correct = value.optInt("correct")
             )
         }.sortedWith(compareByDescending<PracticeTopicStats> { it.answered }.thenBy { it.topic })
+            .toList()
         return PracticeStudySummary(
             answered = topics.sumOf { it.answered },
             correct = topics.sumOf { it.correct },

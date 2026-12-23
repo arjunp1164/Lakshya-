@@ -101,6 +101,17 @@ class ArjunaViewModel(
         if (_practiceQuestion.value is PracticeQuestionState.Loading) return
         viewModelScope.launch {
             _practiceQuestion.value = PracticeQuestionState.Loading
+            if (!practiceStudyRepo.hasInternetConnection()) {
+                val cached = practiceStudyRepo.nextCachedQuestion(examTrack, subject, topic, difficulty)
+                _practiceQuestion.value = if (cached != null) {
+                    PracticeQuestionState.Ready(cached)
+                } else {
+                    PracticeQuestionState.Error(
+                        "No offline questions are saved for this topic yet. Connect to the internet once to create a practice set."
+                    )
+                }
+                return@launch
+            }
             try {
                 val question = aiRepo.generatePracticeQuestion(examTrack, subject, topic, difficulty)
                     .copy(
