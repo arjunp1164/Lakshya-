@@ -1,0 +1,313 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private academic profile, preferences, streak stats, reminder settings, and invited friends list for a student.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "inviteCode": { "type": "string" },
+        "academicLevel": { "type": "string" },
+        "examTrack": { "type": "string" },
+        "targetDateText": { "type": "string" },
+        "dailyGoalHours": { "type": "integer" },
+        "themeId": { "type": "string" },
+        "streakDays": { "type": "integer" },
+        "longestStreak": { "type": "integer" },
+        "lastActiveDate": { "type": "string" },
+        "totalFocusMinutes": { "type": "integer" },
+        "totalStagesCompleted": { "type": "integer" },
+        "reminderEnabled": { "type": "boolean" },
+        "reminderHour": { "type": "integer" },
+        "reminderMinute": { "type": "integer" },
+        "reminderMessage": { "type": "string" },
+        "friendUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "inviteCode", "examTrack", "academicLevel", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public-to-authenticated non-PII leaderboard projection synced from a user's progress.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "examTrack": { "type": "string" },
+        "inviteCode": { "type": "string" },
+        "streakDays": { "type": "integer" },
+        "stagesCompleted": { "type": "integer" },
+        "focusMinutes": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "examTrack", "inviteCode", "streakDays", "stagesCompleted", "focusMinutes", "updatedAt"]
+    },
+    "InviteCodeRecord": {
+      "title": "InviteCodeRecord",
+      "description": "Exact-ID lookup record mapping a friend invite code to a user UID without exposing PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "examTrack": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "examTrack", "createdAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Syllabus subject owned by a student.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "colorIndex": { "type": "integer" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "colorIndex", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "Chapter": {
+      "title": "Chapter",
+      "description": "Syllabus chapter with 4 interactive completion stages: Oneshot, Notes, DPP, and PYQs.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "title": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["EASY", "MEDIUM", "HARD", "HIGH_WEIGHT"] },
+        "note": { "type": "string" },
+        "targetDateText": { "type": "string" },
+        "oneshotDone": { "type": "boolean" },
+        "notesDone": { "type": "boolean" },
+        "dppDone": { "type": "boolean" },
+        "pyqsDone": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "subjectId", "title", "difficulty", "oneshotDone", "notesDone", "dppDone", "pyqsDone", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "DailyGoal": {
+      "title": "DailyGoal",
+      "description": "Daily motivation goal item owned by a student.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "chapterTitle": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "dateKey", "completed", "createdAt", "updatedAt"]
+    },
+    "StudyLog": {
+      "title": "StudyLog",
+      "description": "Daily study minutes summary for analytics charts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "minutes": { "type": "integer" },
+        "sessions": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "minutes", "sessions", "createdAt", "updatedAt"]
+    },
+    "ArjunaMessage": {
+      "title": "ArjunaMessage",
+      "description": "Conversation turn with ARJUNA AI tutor.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sender": { "type": "string", "enum": ["USER", "ARJUNA"] },
+        "text": { "type": "string" },
+        "feedback": { "type": "string", "enum": ["NONE", "HELPFUL", "CORRECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sender", "text", "feedback", "createdAt", "updatedAt"]
+    },
+    "ArjunaLesson": {
+      "title": "ArjunaLesson",
+      "description": "Persistent mistake-correction memory lesson guiding ARJUNA future replies.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "category": { "type": "string" },
+        "mistakeSummary": { "type": "string" },
+        "correctionText": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "mistakeSummary", "correctionText", "active", "createdAt", "updatedAt"]
+    },
+    "StudyGroup": {
+      "title": "StudyGroup",
+      "description": "Peer group chat container.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "examTrack": { "type": "string" },
+        "description": { "type": "string" },
+        "joinCode": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "examTrack", "joinCode", "ownerUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "GroupJoinCode": {
+      "title": "GroupJoinCode",
+      "description": "Exact-ID join code lookup mapping to a StudyGroup.",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string" },
+        "groupName": { "type": "string" },
+        "examTrack": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["groupId", "groupName", "examTrack", "ownerUid", "createdAt"]
+    },
+    "GroupMessage": {
+      "title": "GroupMessage",
+      "description": "Message inside a peer study group with denormalized memberUids.",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "tag": { "type": "string", "enum": ["DISCUSSION", "DOUBT", "RESOURCE", "STRATEGY", "WIN"] },
+        "text": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["groupId", "senderUid", "senderName", "tag", "text", "memberUids", "createdAt"]
+    },
+    "StudyRoom": {
+      "title": "StudyRoom",
+      "description": "Live study room with synced Pomodoro timer state.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "examTrack": { "type": "string" },
+        "joinCode": { "type": "string" },
+        "hostUid": { "type": "string" },
+        "openRoom": { "type": "boolean" },
+        "memberUids": { "type": "array" },
+        "timerStatus": { "type": "string", "enum": ["IDLE", "RUNNING", "PAUSED"] },
+        "timerPhase": { "type": "string", "enum": ["FOCUS", "BREAK"] },
+        "focusMinutes": { "type": "integer" },
+        "breakMinutes": { "type": "integer" },
+        "phaseEndsAtMillis": { "type": "integer" },
+        "remainingMillisWhenPaused": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "examTrack", "joinCode", "hostUid", "openRoom", "memberUids", "timerStatus", "timerPhase", "focusMinutes", "breakMinutes", "phaseEndsAtMillis", "remainingMillisWhenPaused", "createdAt", "updatedAt"]
+    },
+    "RoomParticipant": {
+      "title": "RoomParticipant",
+      "description": "Live presence record inside a study room.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "examTrack": { "type": "string" },
+        "statusText": { "type": "string" },
+        "openRoom": { "type": "boolean" },
+        "memberUids": { "type": "array" },
+        "lastActiveAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "examTrack", "statusText", "openRoom", "memberUids", "lastActiveAt"]
+    },
+    "RoomMessage": {
+      "title": "RoomMessage",
+      "description": "Live chat message or encouragement inside a study room.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "kind": { "type": "string", "enum": ["CHAT", "CHEER"] },
+        "openRoom": { "type": "boolean" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "senderUid", "senderName", "text", "kind", "openRoom", "memberUids", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated user profile."
+    },
+    "/users/{userId}/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "User's custom or template subjects."
+    },
+    "/users/{userId}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/Chapter" },
+      "description": "User's syllabus chapters with 4 completion sections."
+    },
+    "/users/{userId}/daily_goals/{goalId}": {
+      "schema": { "$ref": "#/entities/DailyGoal" },
+      "description": "User's daily study goals."
+    },
+    "/users/{userId}/study_logs/{dateKey}": {
+      "schema": { "$ref": "#/entities/StudyLog" },
+      "description": "User's daily aggregated study duration logs."
+    },
+    "/users/{userId}/arjuna_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ArjunaMessage" },
+      "description": "Chat history with ARJUNA AI."
+    },
+    "/users/{userId}/arjuna_lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/ArjunaLesson" },
+      "description": "User-supplied mistake corrections learned by ARJUNA."
+    },
+    "/leaderboard_entries/{entryUid}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Non-PII leaderboard stats read directly by UID for invited friends."
+    },
+    "/invite_codes/{code}": {
+      "schema": { "$ref": "#/entities/InviteCodeRecord" },
+      "description": "Friend invite code exact lookup table."
+    },
+    "/study_groups/{groupId}": {
+      "schema": { "$ref": "#/entities/StudyGroup" },
+      "description": "Peer study group chats."
+    },
+    "/group_join_codes/{joinCode}": {
+      "schema": { "$ref": "#/entities/GroupJoinCode" },
+      "description": "Group join code exact lookup table."
+    },
+    "/study_groups/{groupId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/GroupMessage" },
+      "description": "Messages within a study group."
+    },
+    "/study_rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/StudyRoom" },
+      "description": "Synced Pomodoro live study rooms."
+    },
+    "/study_rooms/{roomId}/participants/{participantUid}": {
+      "schema": { "$ref": "#/entities/RoomParticipant" },
+      "description": "Live member presence within a study room."
+    },
+    "/study_rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/RoomMessage" },
+      "description": "Live chat and cheer stream inside a study room."
+    }
+  }
+}

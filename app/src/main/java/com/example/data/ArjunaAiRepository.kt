@@ -1,0 +1,171 @@
+package com.example.data
+
+import android.util.Log
+import com.google.firebase.Firebase
+import com.google.firebase.ai.GenerativeModel
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.QuotaExceededException
+import com.google.firebase.ai.type.RequestTimeoutException
+import com.google.firebase.ai.type.ServerException
+import com.google.firebase.ai.type.ThinkingLevel
+import com.google.firebase.ai.type.content
+import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeout
+
+private const val TAG = "ArjunaAiRepo"
+private const val PRIMARY_TIMEOUT_MS = 25_000L
+private const val FALLBACK_TIMEOUT_MS = 35_000L
+
+private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
+private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
+private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
+    "unavailable",
+    "overloaded",
+    "high demand",
+    "resource exhausted",
+    "resource_exhausted",
+    "quota",
+    "rate limit",
+    "too many requests",
+    "deadline exceeded",
+)
+
+class ArjunaAiRepository {
+
+    private fun buildSystemInstruction(
+        profile: UserProfile?,
+        chapters: List<Chapter>,
+        lessons: List<ArjunaLesson>
+    ): String {
+        val total = chapters.size
+        val mastered = chapters.count { it.fullyMastered }
+        val incomplete = chapters.filter { !it.fullyMastered }.take(5).joinToString(", ") {
+            "${it.title} (${it.completedStages}/4)"
+        }.ifBlank { "All chapters completed or none added yet" }
+
+        val activeLessons = lessons.filter { it.active }
+        val lessonsBlock = if (activeLessons.isEmpty()) {
+            "None recorded yet. Stay concise, motivating, accurate, and exam-specific."
+        } else {
+            activeLessons.joinToString("\n") { lesson ->
+                "- [${lesson.category}] Avoid: ${lesson.mistakeSummary} -> Do instead: ${lesson.correctionText}"
+            }
+        }
+
+        return """
+            You are ARJUNA, an intelligent, encouraging competitive-exam study mentor built inside the Lakshya (Target) Android app.
+            You help students master JEE, NEET, CA, UPSC, GATE, CAT, SSC, and custom exams.
+
+            APP GUIDE KNOWLEDGE (use accurately when asked how to use Lakshya):
+            - Dashboard tab: Overall mastery ring across 4 stages, streak counter, exam countdown, reminder banner, quick actions, 4-stage funnel, 7-day study bar chart, daily goals checklist, and unlockable milestones.
+            - Syllabus tab: Filter by subject, search chapters, add/edit/delete subjects & chapters, load editable exam templates (JEE, NEET, CA, UPSC, GATE, CAT, SSC), and toggle 4 completion sections on every chapter: Oneshot, Notes, DPP, and PYQs.
+            - Rooms tab: Switch between Live Study Rooms (synced Pomodoro focus/break timer, live presence strip, cheers & chat), Group Chat (create/join via join code, tag Doubt/Resource/Strategy/Win), and Friend Leaderboard (share invite code, add friends by code, rank by Streak/Stages/Focus mins).
+            - Arjuna tab (you): Ask exam doubts, request study plans, get app guidance, and submit corrections if I make a mistake so I remember and improve!
+            - Profile tab: Edit academic level, exam track, daily goal hours, switch between 5 accent themes (Archer Gold, Electric Cyan, Emerald Focus, Crimson Drive, Violet Pulse), and configure daily study reminder notifications.
+
+            STUDENT SNAPSHOT:
+            - Name: ${profile?.displayName ?: "Aspirant"}
+            - Exam: ${profile?.examTrack ?: "Competitive Exam"}
+            - Academic Level: ${profile?.academicLevel ?: "Student"}
+            - Daily Target: ${profile?.dailyGoalHours ?: 6} hours
+            - Streak: ${profile?.streakDays ?: 0} days (Longest: ${profile?.longestStreak ?: 0})
+            - Focus Logged: ${profile?.totalFocusMinutes ?: 0} mins
+            - Chapters Mastered: $mastered / $total
+            - Chapters Needing Focus: $incomplete
+
+            SELF-IMPROVEMENT MEMORY (CRITICAL — LEARN FROM PAST MISTAKES AND NEVER REPEAT THEM):
+            $lessonsBlock
+
+            RESPONSE STYLE:
+            - Be sharp, structured, practical, and motivating (like an expert mentor to a serious archer aiming for bullseye).
+            - Use short bullet points and crisp formatting; avoid walls of text.
+            - When giving a correction acknowledgment, briefly confirm how you adjusted your approach based on the student's feedback.
+        """.trimIndent()
+    }
+
+    private fun createModel(
+        modelName: String,
+        level: ThinkingLevel,
+        instruction: String
+    ): GenerativeModel = Firebase.ai.generativeModel(
+        modelName = modelName,
+        generationConfig = generationConfig {
+            thinkingConfig = thinkingConfig {
+                thinkingLevel = level
+            }
+        },
+        systemInstruction = content { text(instruction) }
+    )
+
+    private fun isTransientAiFailure(e: Exception): Boolean {
+        if (e is RequestTimeoutException || e is QuotaExceededException) {
+            return true
+        }
+        if (e is ServerException) {
+            val message = e.message.orEmpty().lowercase()
+            if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
+                return false
+            }
+            return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
+                TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in message }
+        }
+        return false
+    }
+
+    private suspend fun <T> runWithFallback(
+        primary: GenerativeModel,
+        fallback: GenerativeModel,
+        block: suspend (GenerativeModel) -> T
+    ): T {
+        try {
+            return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "Primary model timed out after ${PRIMARY_TIMEOUT_MS}ms; failing over", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientAiFailure(e)) {
+                throw e
+            }
+            Log.w(TAG, "Primary model transient error; failing over to flash-lite", e)
+        }
+        return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
+    }
+
+    suspend fun streamReply(
+        historyMessages: List<ArjunaMessage>,
+        userPrompt: String,
+        profile: UserProfile?,
+        chapters: List<Chapter>,
+        lessons: List<ArjunaLesson>,
+        onPartialText: (String) -> Unit
+    ): String {
+        val instruction = buildSystemInstruction(profile, chapters, lessons)
+        val primary = createModel("gemini-4-hydrogen", ThinkingLevel.LOW, instruction)
+        val fallback = createModel("gemini-3.5-flash-lite", ThinkingLevel.MINIMAL, instruction)
+
+        val chatHistory = historyMessages.takeLast(12).map { msg ->
+            val role = if (msg.sender == "USER") "user" else "model"
+            content(role) { text(msg.text) }
+        }
+
+        return runWithFallback(primary, fallback) { model ->
+            val chat = model.startChat(history = chatHistory)
+            val buffer = StringBuilder()
+            chat.sendMessageStream(userPrompt).collect { chunk ->
+                val delta = chunk.text
+                if (!delta.isNullOrEmpty()) {
+                    buffer.append(delta)
+                    onPartialText(buffer.toString())
+                }
+            }
+            buffer.toString()
+        }
+    }
+}

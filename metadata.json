@@ -1,0 +1,6 @@
+{
+  "name": "Lakshya",
+  "description": "Competitive exam study tracker for JEE, NEET, CA, and custom exams with 4-stage chapter mastery, live Pomodoro study rooms, peer chat, friend leaderboards, and ARJUNA self-improving AI tutor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
