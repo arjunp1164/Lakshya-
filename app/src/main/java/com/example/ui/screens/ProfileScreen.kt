@@ -328,5 +328,21 @@ fun ProfileScreen(
                 Text("Sign Out", color = extra.danger)
             }
         }
+
+        item {
+            LakshyaCard {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("About Lakshya", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "Created by Adiraj Patil",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
     }
 }
