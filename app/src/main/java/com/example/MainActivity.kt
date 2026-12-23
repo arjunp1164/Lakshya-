@@ -9,6 +9,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,7 +61,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.auth.configureAppCheck
 import com.example.auth.signOutSafely
+import com.example.data.Chapter
 import com.example.data.LakshyaRepository
+import com.example.data.PracticeStudyRepository
 import com.example.data.SocialRepository
 import com.example.data.UiState
 import com.example.data.UserProfile
@@ -70,6 +73,7 @@ import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.ProfileSetupScreen
+import com.example.ui.screens.PracticeScreen
 import com.example.ui.screens.SocialScreen
 import com.example.ui.screens.SyllabusScreen
 import com.example.ui.theme.AccentThemePreset
@@ -95,16 +99,52 @@ private enum class MainTab(
     PROFILE("Profile", Icons.Rounded.Person, Icons.Outlined.Person)
 }
 
+private data class PracticeTarget(
+    val chapter: Chapter,
+    val subject: String
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // CRITICAL: Configure App Check with launch intent before setContent / ViewModels
-        configureAppCheck(this, intent)
+        val firebaseConfigured = configureAppCheck(this, intent)
         StudyReminderScheduler.ensureChannel(this)
         enableEdgeToEdge()
 
         setContent {
-            LakshyaRootApp()
+            if (firebaseConfigured) {
+                LakshyaRootApp()
+            } else {
+                FirebaseConfigurationRequired()
+            }
+        }
+    }
+}
+
+@Composable
+private fun FirebaseConfigurationRequired() {
+    LakshyaTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(ObsidianBg)
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "Lakshya needs setup",
+                    color = MaterialTheme.colorScheme.onBackground,
+                    style = MaterialTheme.typography.headlineMedium
+                )
+                Text(
+                    text = "This app build is missing its Firebase configuration. Please install a configured build or contact the app developer.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            }
         }
     }
 }
@@ -164,6 +204,9 @@ private fun AuthenticatedLakshyaApp(
     }
     val lakshyaRepo = remember(db) { LakshyaRepository(db) }
     val socialRepo = remember(db) { SocialRepository(db) }
+    val practiceStudyRepo = remember(context.applicationContext, uid) {
+        PracticeStudyRepository(context.applicationContext, uid)
+    }
 
     val lakshyaVm: LakshyaViewModel = viewModel(
         key = "lakshya_$uid",
@@ -180,7 +223,7 @@ private fun AuthenticatedLakshyaApp(
     val arjunaVm: ArjunaViewModel = viewModel(
         key = "arjuna_$uid",
         factory = viewModelFactory {
-            initializer { ArjunaViewModel(uid, lakshyaRepo) }
+            initializer { ArjunaViewModel(uid, lakshyaRepo, practiceStudyRepo) }
         }
     )
 
@@ -290,6 +333,7 @@ private fun MainStudyShell(
     onSignOut: () -> Unit
 ) {
     var currentTab by remember { mutableStateOf(MainTab.DASHBOARD) }
+    var practiceTarget by remember { mutableStateOf<PracticeTarget?>(null) }
     var arjunaPrefill by remember { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -300,7 +344,12 @@ private fun MainStudyShell(
         }
     }
 
-    if (currentTab != MainTab.DASHBOARD) {
+    if (practiceTarget != null) {
+        BackHandler {
+            practiceTarget = null
+            arjunaVm.clearPracticeQuestion()
+        }
+    } else if (currentTab != MainTab.DASHBOARD) {
         BackHandler { currentTab = MainTab.DASHBOARD }
     }
 
@@ -316,6 +365,8 @@ private fun MainStudyShell(
     val arjunaMessagesState by arjunaVm.messagesState.collectAsStateWithLifecycle()
     val arjunaLessonsState by arjunaVm.lessonsState.collectAsStateWithLifecycle()
     val arjunaStreamState by arjunaVm.streamState.collectAsStateWithLifecycle()
+    val practiceQuestion by arjunaVm.practiceQuestion.collectAsStateWithLifecycle()
+    val practiceSummary by arjunaVm.practiceSummary.collectAsStateWithLifecycle()
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
@@ -377,11 +428,35 @@ private fun MainStudyShell(
                 }
 
                 Crossfade(
-                    targetState = currentTab,
-                    label = "main_tab_crossfade",
+                    targetState = practiceTarget,
+                    label = "practice_screen_crossfade",
                     modifier = Modifier.weight(1f)
-                ) { tab ->
-                    when (tab) {
+                ) { target ->
+                    if (target != null) {
+                        PracticeScreen(
+                            examTrack = profile.examTrack,
+                            subject = target.subject,
+                            chapter = target.chapter,
+                            questionState = practiceQuestion,
+                            studySummary = practiceSummary,
+                            onGenerateQuestion = { difficulty ->
+                                arjunaVm.generatePracticeQuestion(
+                                    examTrack = profile.examTrack,
+                                    subject = target.subject,
+                                    topic = target.chapter.title,
+                                    difficulty = difficulty
+                                )
+                            },
+                            onLoadMistakeReview = { arjunaVm.loadNextMistakeReview() },
+                            onRecordAnswer = { question, selectedIndex, isReview ->
+                                arjunaVm.recordPracticeAnswer(question, selectedIndex, isReview)
+                            },
+                            onBack = {
+                                practiceTarget = null
+                                arjunaVm.clearPracticeQuestion()
+                            }
+                        )
+                    } else when (currentTab) {
                         MainTab.DASHBOARD -> DashboardScreen(
                             profile = profile,
                             subjects = subjects,
@@ -407,7 +482,10 @@ private fun MainStudyShell(
                             onAddChapter = { sid, t, d, n -> lakshyaVm.addChapter(sid, t, d, n) },
                             onUpdateChapter = { cid, t, d, n -> lakshyaVm.updateChapter(cid, t, d, n) },
                             onDeleteChapter = { lakshyaVm.deleteChapter(it) },
-                            onLoadTemplate = { lakshyaVm.loadExamTemplate(it) }
+                            onLoadTemplate = { lakshyaVm.loadExamTemplate(it) },
+                            onPracticeChapter = { chapter, subject ->
+                                practiceTarget = PracticeTarget(chapter, subject)
+                            }
                         )
                         MainTab.COMMUNITY -> SocialScreen(
                             myUid = uid,

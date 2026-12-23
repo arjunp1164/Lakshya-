@@ -11,6 +11,7 @@ import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
+import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -35,7 +36,51 @@ private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
     "deadline exceeded",
 )
 
+internal fun parsePracticeQuestionResponse(response: String): PracticeQuestion {
+    val jsonStart = response.indexOf('{')
+    val jsonEnd = response.lastIndexOf('}')
+    if (jsonStart < 0 || jsonEnd < jsonStart) {
+        throw IllegalStateException("ARJUNA returned a malformed practice question. Please try again.")
+    }
+
+    val json = JSONObject(response.substring(jsonStart, jsonEnd + 1))
+    val optionsJson = json.getJSONArray("options")
+    val options = (0 until optionsJson.length()).map { index -> optionsJson.getString(index) }
+    val correctIndex = json.getInt("correctIndex")
+    val question = json.getString("question").trim()
+    val explanation = json.getString("explanation").trim()
+    if (question.isBlank() || options.size != 4 || options.any(String::isBlank) ||
+        correctIndex !in options.indices || explanation.isBlank()
+    ) {
+        throw IllegalStateException("ARJUNA returned an incomplete practice question. Please try again.")
+    }
+    return PracticeQuestion(question, options, correctIndex, explanation)
+}
+
 class ArjunaAiRepository {
+
+    suspend fun generatePracticeQuestion(
+        examTrack: String,
+        subject: String,
+        topic: String,
+        difficulty: String
+    ): PracticeQuestion {
+        val prompt = """
+            You are ARJUNA, Lakshya's expert competitive-exam tutor.
+            Create exactly one original multiple-choice practice question for $examTrack.
+            Subject: $subject
+            Topic: $topic
+            Difficulty: $difficulty
+            Write a fresh question; do not reproduce or claim it is from a real past examination.
+            Provide exactly four concise answer options and one correct answer.
+            Return only valid JSON with this shape:
+            {"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"..."}
+            correctIndex must be 0, 1, 2, or 3. Explain the solution step by step, including why the correct answer is correct.
+        """.trimIndent()
+        val response = Firebase.ai.generativeModel("gemini-2.5-flash").generateContent(prompt).text
+            ?: throw IllegalStateException("ARJUNA returned an empty practice question.")
+        return parsePracticeQuestionResponse(response)
+    }
 
     private fun buildSystemInstruction(
         profile: UserProfile?,
@@ -59,6 +104,7 @@ class ArjunaAiRepository {
 
         return """
             You are ARJUNA, an intelligent, encouraging competitive-exam study mentor built inside the Lakshya (Target) Android app.
+            Lakshya was created by Adiraj Patil.
             You help students master JEE, NEET, CA, UPSC, GATE, CAT, SSC, and custom exams.
 
             APP GUIDE KNOWLEDGE (use accurately when asked how to use Lakshya):

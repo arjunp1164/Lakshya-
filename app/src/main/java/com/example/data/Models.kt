@@ -179,6 +179,43 @@ data class ArjunaLesson(
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
+data class PracticeQuestion(
+    val question: String,
+    val options: List<String>,
+    val correctIndex: Int,
+    val explanation: String,
+    val examTrack: String = "",
+    val subject: String = "",
+    val topic: String = "",
+    val difficulty: String = "Medium"
+)
+
+data class PracticeTopicStats(
+    val examTrack: String,
+    val subject: String,
+    val topic: String,
+    val answered: Int,
+    val correct: Int
+) {
+    val accuracyPercent: Int get() = if (answered == 0) 0 else correct * 100 / answered
+}
+
+data class MistakeReviewItem(
+    val question: PracticeQuestion,
+    val wrongAnswerIndex: Int,
+    val dueAtMillis: Long,
+    val intervalDays: Int
+)
+
+data class PracticeStudySummary(
+    val answered: Int = 0,
+    val correct: Int = 0,
+    val dueReviews: Int = 0,
+    val topics: List<PracticeTopicStats> = emptyList()
+) {
+    val accuracyPercent: Int get() = if (answered == 0) 0 else correct * 100 / answered
+}
+
 @Keep
 @IgnoreExtraProperties
 data class StudyGroup(

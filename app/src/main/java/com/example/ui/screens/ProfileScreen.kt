@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.ExamTemplates
 import com.example.data.UserProfile
+import com.example.ui.components.AppUpdateCard
 import com.example.reminders.StudyReminderScheduler
 import com.example.ui.components.LakshyaCard
 import com.example.ui.components.StreakBadge
@@ -313,6 +314,10 @@ fun ProfileScreen(
             }
         }
 
+        item {
+            AppUpdateCard()
+        }
+
         // Sign Out
         item {
             OutlinedButton(
@@ -326,6 +331,22 @@ fun ProfileScreen(
                 Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = extra.danger)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Sign Out", color = extra.danger)
+            }
+        }
+
+        item {
+            LakshyaCard {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("About Lakshya", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "Created by Adiraj Patil",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }

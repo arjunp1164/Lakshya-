@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -83,7 +84,8 @@ fun SyllabusScreen(
     onAddChapter: (String, String, ChapterDifficulty, String) -> Unit,
     onUpdateChapter: (String, String, ChapterDifficulty, String) -> Unit,
     onDeleteChapter: (String) -> Unit,
-    onLoadTemplate: (String) -> Unit
+    onLoadTemplate: (String) -> Unit,
+    onPracticeChapter: (Chapter, String) -> Unit
 ) {
     val extra = LocalLakshyaColors.current
     var selectedSubjectId by remember { mutableStateOf<String?>(null) }
@@ -234,7 +236,8 @@ fun SyllabusScreen(
                         subjectColor = subjectColor,
                         onToggleStage = { stage -> onToggleStage(chapter, stage) },
                         onEdit = { editingChapter = chapter },
-                        onDelete = { onDeleteChapter(chapter.id) }
+                        onDelete = { onDeleteChapter(chapter.id) },
+                        onPractice = { onPracticeChapter(chapter, subject?.name ?: "General") }
                     )
                 }
             }
@@ -472,7 +475,8 @@ private fun ChapterMasteryCard(
     subjectColor: androidx.compose.ui.graphics.Color,
     onToggleStage: (ChapterStage) -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onPractice: () -> Unit
 ) {
     val extra = LocalLakshyaColors.current
     val diff = ChapterDifficulty.fromRaw(chapter.difficulty)
@@ -608,6 +612,17 @@ private fun ChapterMasteryCard(
                     testTag = "stage_pyqs_${chapter.id}",
                     modifier = Modifier.weight(1f)
                 )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = onPractice,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("practice_chapter_${chapter.id}")
+            ) {
+                Icon(Icons.Rounded.School, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Practice questions with Arjuna")
             }
         }
     }
