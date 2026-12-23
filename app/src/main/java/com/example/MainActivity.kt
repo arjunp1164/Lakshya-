@@ -9,6 +9,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -99,12 +100,43 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // CRITICAL: Configure App Check with launch intent before setContent / ViewModels
-        configureAppCheck(this, intent)
+        val firebaseConfigured = configureAppCheck(this, intent)
         StudyReminderScheduler.ensureChannel(this)
         enableEdgeToEdge()
 
         setContent {
-            LakshyaRootApp()
+            if (firebaseConfigured) {
+                LakshyaRootApp()
+            } else {
+                FirebaseConfigurationRequired()
+            }
+        }
+    }
+}
+
+@Composable
+private fun FirebaseConfigurationRequired() {
+    LakshyaTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(ObsidianBg)
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "Lakshya needs setup",
+                    color = MaterialTheme.colorScheme.onBackground,
+                    style = MaterialTheme.typography.headlineMedium
+                )
+                Text(
+                    text = "This app build is missing its Firebase configuration. Please install a configured build or contact the app developer.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            }
         }
     }
 }
