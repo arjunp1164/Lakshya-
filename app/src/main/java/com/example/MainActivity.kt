@@ -61,6 +61,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.auth.configureAppCheck
 import com.example.auth.signOutSafely
+import com.example.data.Chapter
 import com.example.data.LakshyaRepository
 import com.example.data.SocialRepository
 import com.example.data.UiState
@@ -71,6 +72,7 @@ import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.ProfileSetupScreen
+import com.example.ui.screens.PracticeScreen
 import com.example.ui.screens.SocialScreen
 import com.example.ui.screens.SyllabusScreen
 import com.example.ui.theme.AccentThemePreset
@@ -95,6 +97,11 @@ private enum class MainTab(
     ARJUNA("Arjuna", Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome),
     PROFILE("Profile", Icons.Rounded.Person, Icons.Outlined.Person)
 }
+
+private data class PracticeTarget(
+    val chapter: Chapter,
+    val subject: String
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -322,6 +329,7 @@ private fun MainStudyShell(
     onSignOut: () -> Unit
 ) {
     var currentTab by remember { mutableStateOf(MainTab.DASHBOARD) }
+    var practiceTarget by remember { mutableStateOf<PracticeTarget?>(null) }
     var arjunaPrefill by remember { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -332,7 +340,12 @@ private fun MainStudyShell(
         }
     }
 
-    if (currentTab != MainTab.DASHBOARD) {
+    if (practiceTarget != null) {
+        BackHandler {
+            practiceTarget = null
+            arjunaVm.clearPracticeQuestion()
+        }
+    } else if (currentTab != MainTab.DASHBOARD) {
         BackHandler { currentTab = MainTab.DASHBOARD }
     }
 
@@ -348,6 +361,7 @@ private fun MainStudyShell(
     val arjunaMessagesState by arjunaVm.messagesState.collectAsStateWithLifecycle()
     val arjunaLessonsState by arjunaVm.lessonsState.collectAsStateWithLifecycle()
     val arjunaStreamState by arjunaVm.streamState.collectAsStateWithLifecycle()
+    val practiceQuestion by arjunaVm.practiceQuestion.collectAsStateWithLifecycle()
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
@@ -409,11 +423,30 @@ private fun MainStudyShell(
                 }
 
                 Crossfade(
-                    targetState = currentTab,
-                    label = "main_tab_crossfade",
+                    targetState = practiceTarget,
+                    label = "practice_screen_crossfade",
                     modifier = Modifier.weight(1f)
-                ) { tab ->
-                    when (tab) {
+                ) { target ->
+                    if (target != null) {
+                        PracticeScreen(
+                            examTrack = profile.examTrack,
+                            subject = target.subject,
+                            chapter = target.chapter,
+                            questionState = practiceQuestion,
+                            onGenerateQuestion = { difficulty ->
+                                arjunaVm.generatePracticeQuestion(
+                                    examTrack = profile.examTrack,
+                                    subject = target.subject,
+                                    topic = target.chapter.title,
+                                    difficulty = difficulty
+                                )
+                            },
+                            onBack = {
+                                practiceTarget = null
+                                arjunaVm.clearPracticeQuestion()
+                            }
+                        )
+                    } else when (currentTab) {
                         MainTab.DASHBOARD -> DashboardScreen(
                             profile = profile,
                             subjects = subjects,
@@ -439,7 +472,10 @@ private fun MainStudyShell(
                             onAddChapter = { sid, t, d, n -> lakshyaVm.addChapter(sid, t, d, n) },
                             onUpdateChapter = { cid, t, d, n -> lakshyaVm.updateChapter(cid, t, d, n) },
                             onDeleteChapter = { lakshyaVm.deleteChapter(it) },
-                            onLoadTemplate = { lakshyaVm.loadExamTemplate(it) }
+                            onLoadTemplate = { lakshyaVm.loadExamTemplate(it) },
+                            onPracticeChapter = { chapter, subject ->
+                                practiceTarget = PracticeTarget(chapter, subject)
+                            }
                         )
                         MainTab.COMMUNITY -> SocialScreen(
                             myUid = uid,

@@ -179,6 +179,13 @@ data class ArjunaLesson(
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
+data class PracticeQuestion(
+    val question: String,
+    val options: List<String>,
+    val correctIndex: Int,
+    val explanation: String
+)
+
 @Keep
 @IgnoreExtraProperties
 data class StudyGroup(

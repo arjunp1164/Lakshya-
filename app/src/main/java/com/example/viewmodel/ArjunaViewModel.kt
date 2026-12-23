@@ -8,6 +8,7 @@ import com.example.data.ArjunaLesson
 import com.example.data.ArjunaMessage
 import com.example.data.Chapter
 import com.example.data.LakshyaRepository
+import com.example.data.PracticeQuestion
 import com.example.data.UiState
 import com.example.data.UserProfile
 import com.example.data.extractRootFirestoreMessage
@@ -30,11 +31,30 @@ sealed interface ArjunaStreamState {
     data class Error(val message: String) : ArjunaStreamState
 }
 
+sealed interface PracticeQuestionState {
+    data object Idle : PracticeQuestionState
+    data object Loading : PracticeQuestionState
+    data class Ready(val question: PracticeQuestion) : PracticeQuestionState
+    data class Error(val message: String) : PracticeQuestionState
+}
+
 class ArjunaViewModel(
     private val uid: String,
     private val lakshyaRepo: LakshyaRepository,
     private val aiRepo: ArjunaAiRepository = ArjunaAiRepository()
 ) : ViewModel() {
+
+    private fun aiFailureMessage(error: Exception, fallback: String): String {
+        val messages = generateSequence<Throwable>(error) { it.cause }
+            .mapNotNull { it.message }
+            .joinToString(" ")
+            .lowercase()
+        return if ("app check" in messages || "attestation" in messages) {
+            "Firebase App Check rejected this build. The Firebase project owner must register this app's debug token before Arjuna can connect."
+        } else {
+            error.localizedMessage ?: fallback
+        }
+    }
 
     val messagesState: StateFlow<UiState<List<ArjunaMessage>>> = lakshyaRepo.observeArjunaMessages(uid)
         .map<List<ArjunaMessage>, UiState<List<ArjunaMessage>>> { UiState.Success(it) }
@@ -59,10 +79,43 @@ class ArjunaViewModel(
     private val _streamState = MutableStateFlow<ArjunaStreamState>(ArjunaStreamState.Idle)
     val streamState: StateFlow<ArjunaStreamState> = _streamState.asStateFlow()
 
+    private val _practiceQuestion = MutableStateFlow<PracticeQuestionState>(PracticeQuestionState.Idle)
+    val practiceQuestion: StateFlow<PracticeQuestionState> = _practiceQuestion.asStateFlow()
+
     private val _toast = MutableStateFlow<String?>(null)
     val toast: StateFlow<String?> = _toast.asStateFlow()
 
     fun consumeToast() { _toast.value = null }
+
+    fun generatePracticeQuestion(
+        examTrack: String,
+        subject: String,
+        topic: String,
+        difficulty: String
+    ) {
+        if (_practiceQuestion.value is PracticeQuestionState.Loading) return
+        viewModelScope.launch {
+            _practiceQuestion.value = PracticeQuestionState.Loading
+            try {
+                val question = aiRepo.generatePracticeQuestion(examTrack, subject, topic, difficulty)
+                _practiceQuestion.value = PracticeQuestionState.Ready(question)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("ArjunaVM", "Practice question generation failed", e)
+                _practiceQuestion.value = PracticeQuestionState.Error(
+                    aiFailureMessage(
+                        e,
+                        "ARJUNA couldn't create a question. Check your connection and try again."
+                    )
+                )
+            }
+        }
+    }
+
+    fun clearPracticeQuestion() {
+        _practiceQuestion.value = PracticeQuestionState.Idle
+    }
 
     fun dismissError() {
         if (_streamState.value is ArjunaStreamState.Error) {
@@ -109,7 +162,10 @@ class ArjunaViewModel(
             } catch (e: Exception) {
                 Log.e("ArjunaVM", "AI call failed", e)
                 _streamState.value = ArjunaStreamState.Error(
-                    e.localizedMessage ?: "ARJUNA couldn't respond right now. Check connection and try again."
+                    aiFailureMessage(
+                        e,
+                        "ARJUNA couldn't respond right now. Check connection and try again."
+                    )
                 )
             }
         }

@@ -172,6 +172,13 @@ fun AuthScreen(
                 textAlign = TextAlign.Center
             )
             Text(
+                text = "Created by Adiraj Patil",
+                style = MaterialTheme.typography.labelLarge,
+                color = extra.primaryAccent,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            Text(
                 text = "Lock on your target. Master every chapter.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

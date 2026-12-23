@@ -29,29 +29,26 @@ fun configureAppCheck(context: Context, intent: Intent?): Boolean {
     }
 
     try {
-        val debugToken = if (BuildConfig.DEBUG) {
-            intent?.getStringExtra(DEBUG_TOKEN_EXTRA)
-        } else {
-            null
-        }
-        if (!debugToken.isNullOrBlank()) {
-            val persistenceKey = firebaseApp.persistenceKey
-            val prefs = context.getSharedPreferences(
-                "$DEBUG_STORE_PREFIX$persistenceKey",
-                Context.MODE_PRIVATE
-            )
-            // Synchronous commit required before DebugAppCheckProviderFactory initializes
-            prefs.edit()
-                .putString(DEBUG_SECRET_KEY, debugToken)
-                .commit()
+        if (BuildConfig.DEBUG) {
+            val debugToken = intent?.getStringExtra(DEBUG_TOKEN_EXTRA)
+            if (!debugToken.isNullOrBlank()) {
+                val persistenceKey = firebaseApp.persistenceKey
+                val prefs = context.getSharedPreferences(
+                    "$DEBUG_STORE_PREFIX$persistenceKey",
+                    Context.MODE_PRIVATE
+                )
+                // Synchronous commit required before DebugAppCheckProviderFactory initializes
+                prefs.edit()
+                    .putString(DEBUG_SECRET_KEY, debugToken)
+                    .commit()
+            } else {
+                Log.w(TAG, "No App Check debug token supplied; the SDK will generate one. Register it in Firebase Console.")
+            }
             FirebaseAppCheck.getInstance(firebaseApp).installAppCheckProviderFactory(
                 DebugAppCheckProviderFactory.getInstance()
             )
-            Log.d(TAG, "DebugAppCheckProviderFactory installed.")
+            Log.d(TAG, "Debug App Check provider installed.")
         } else {
-            if (BuildConfig.DEBUG) {
-                Log.w(TAG, "No registered App Check debug token supplied; using reCAPTCHA.")
-            }
             val resId = context.resources.getIdentifier(
                 RECAPTCHA_SITE_KEY_RES,
                 "string",
