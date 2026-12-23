@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,8 +39,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import com.example.data.Chapter
 import com.example.data.PracticeQuestion
+import com.example.data.PracticeStudySummary
 import com.example.ui.components.LakshyaCard
 import com.example.ui.theme.LocalLakshyaColors
 import com.example.viewmodel.PracticeQuestionState
@@ -50,21 +53,58 @@ fun PracticeScreen(
     subject: String,
     chapter: Chapter,
     questionState: PracticeQuestionState,
+    studySummary: PracticeStudySummary,
     onGenerateQuestion: (String) -> Unit,
+    onLoadMistakeReview: () -> Unit,
+    onRecordAnswer: (PracticeQuestion, Int, Boolean) -> Unit,
     onBack: () -> Unit
 ) {
     val extra = LocalLakshyaColors.current
+    val reviewTopic = (questionState as? PracticeQuestionState.Ready)
+        ?.takeIf { it.isReview }
+        ?.question
+        ?.topic
     var difficulty by remember { mutableStateOf("Medium") }
     var selectedOption by remember { mutableIntStateOf(-1) }
     var answered by remember { mutableStateOf(false) }
     var correctCount by remember { mutableIntStateOf(0) }
     var answeredCount by remember { mutableIntStateOf(0) }
+    var timedMock by remember { mutableStateOf(false) }
+    var mockStartedAt by remember { mutableStateOf<Long?>(null) }
+    var mockFinished by remember { mutableStateOf(false) }
+    var remainingMillis by remember { mutableLongStateOf(MOCK_DURATION_MILLIS) }
+
+    LaunchedEffect(mockStartedAt, mockFinished) {
+        val startedAt = mockStartedAt ?: return@LaunchedEffect
+        while (!mockFinished) {
+            remainingMillis = (MOCK_DURATION_MILLIS - (System.currentTimeMillis() - startedAt))
+                .coerceAtLeast(0L)
+            if (remainingMillis == 0L) {
+                mockFinished = true
+                break
+            }
+            delay(1000)
+        }
+    }
 
     LaunchedEffect(questionState) {
         if (questionState is PracticeQuestionState.Ready) {
             selectedOption = -1
             answered = false
         }
+    }
+    val generateQuestion = {
+        if (mockFinished) {
+            answeredCount = 0
+            correctCount = 0
+            remainingMillis = MOCK_DURATION_MILLIS
+            mockStartedAt = null
+            mockFinished = false
+        }
+        if (timedMock && mockStartedAt == null) {
+            mockStartedAt = System.currentTimeMillis()
+        }
+        onGenerateQuestion(difficulty)
     }
 
     LazyColumn(
@@ -92,7 +132,10 @@ fun PracticeScreen(
                         style = MaterialTheme.typography.labelLarge,
                         color = extra.primaryAccent
                     )
-                    Text(chapter.title, style = MaterialTheme.typography.headlineMedium)
+                    Text(
+                        reviewTopic?.let { "Mistake review • $it" } ?: chapter.title,
+                        style = MaterialTheme.typography.headlineMedium
+                    )
                     Text(
                         "Original AI-generated practice — not copied past-paper questions.",
                         style = MaterialTheme.typography.bodySmall,
@@ -103,17 +146,99 @@ fun PracticeScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = extra.secondaryAccent
                     )
+                    if (timedMock && mockStartedAt != null && !mockFinished) {
+                        Text(
+                            "Timed mock • ${answeredCount + 1}/$MOCK_QUESTION_COUNT questions • " +
+                                "%02d:%02d remaining".format(
+                                    (remainingMillis / 60_000).toInt(),
+                                    ((remainingMillis % 60_000) / 1000).toInt()
+                                ),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = extra.warning
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            LakshyaCard {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "Your study progress • ${studySummary.accuracyPercent}% accuracy",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        "${studySummary.answered} answers saved on this device · " +
+                            "${studySummary.dueReviews} mistake reviews due",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    studySummary.topics.take(3).forEach { topic ->
+                        Text(
+                            "${topic.topic}: ${topic.correct}/${topic.answered} correct (${topic.accuracyPercent}%)",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    if (studySummary.dueReviews > 0) {
+                        OutlinedButton(
+                            onClick = {
+                                timedMock = false
+                                mockStartedAt = null
+                                mockFinished = false
+                                onLoadMistakeReview()
+                            },
+                            modifier = Modifier.testTag("review_mistakes_button")
+                        ) {
+                            Text("Review ${studySummary.dueReviews} due mistake(s)")
+                        }
+                    }
                 }
             }
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Session type", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !timedMock,
+                        onClick = {
+                            if (questionState !is PracticeQuestionState.Ready || answered || mockFinished) {
+                                timedMock = false
+                                mockStartedAt = null
+                                mockFinished = false
+                                answeredCount = 0
+                                correctCount = 0
+                            }
+                        },
+                        label = { Text("Practice") }
+                    )
+                    FilterChip(
+                        selected = timedMock,
+                        onClick = {
+                            if (questionState !is PracticeQuestionState.Ready || answered || mockFinished) {
+                                timedMock = true
+                                mockStartedAt = null
+                                mockFinished = false
+                                remainingMillis = MOCK_DURATION_MILLIS
+                                answeredCount = 0
+                                correctCount = 0
+                            }
+                        },
+                        label = { Text("15-minute mock · 10 questions") },
+                        modifier = Modifier.testTag("timed_mock_mode")
+                    )
+                }
                 Text("Choose difficulty", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Easy", "Medium", "Hard").forEach { level ->
                         FilterChip(
                             selected = difficulty == level,
                             onClick = { difficulty = level },
+                            enabled = (questionState !is PracticeQuestionState.Ready || answered || mockFinished) &&
+                                mockStartedAt == null,
                             label = { Text(level) },
                             modifier = Modifier.testTag("practice_difficulty_${level.lowercase()}")
                         )
@@ -122,10 +247,30 @@ fun PracticeScreen(
             }
         }
 
-        when (val state = questionState) {
+        if (timedMock && mockFinished) {
+            item {
+                LakshyaCard(accentGlow = true) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Mock complete", style = MaterialTheme.typography.headlineSmall)
+                        Text(
+                            "Score: $correctCount / $answeredCount",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = extra.secondaryAccent
+                        )
+                        Text("Your answers and topic analytics are saved on this device.")
+                        Button(onClick = generateQuestion) {
+                            Text("Start another mock")
+                        }
+                    }
+                }
+            }
+        } else when (val state = questionState) {
             PracticeQuestionState.Idle -> item {
                 Button(
-                    onClick = { onGenerateQuestion(difficulty) },
+                    onClick = generateQuestion,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
@@ -133,7 +278,7 @@ fun PracticeScreen(
                 ) {
                     Icon(Icons.Rounded.AutoAwesome, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Generate a practice question")
+                    Text(if (timedMock) "Start timed mock" else "Generate a practice question")
                 }
             }
             PracticeQuestionState.Loading -> item {
@@ -156,7 +301,7 @@ fun PracticeScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(state.message, color = MaterialTheme.colorScheme.error)
-                        Button(onClick = { onGenerateQuestion(difficulty) }) {
+                        Button(onClick = generateQuestion) {
                             Icon(Icons.Rounded.Refresh, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text("Try again")
@@ -179,8 +324,13 @@ fun PracticeScreen(
                             onClick = {
                                 if (selectedOption in state.question.options.indices) {
                                     answeredCount++
-                                    if (selectedOption == state.question.correctIndex) correctCount++
+                                    val isCorrect = selectedOption == state.question.correctIndex
+                                    if (isCorrect) correctCount++
+                                    onRecordAnswer(state.question, selectedOption, state.isReview)
                                     answered = true
+                                    if (timedMock && answeredCount >= MOCK_QUESTION_COUNT) {
+                                        mockFinished = true
+                                    }
                                 }
                             },
                             enabled = selectedOption in state.question.options.indices,
@@ -202,7 +352,8 @@ fun PracticeScreen(
                     }
                     item {
                         Button(
-                            onClick = { onGenerateQuestion(difficulty) },
+                            onClick = generateQuestion,
+                            enabled = !mockFinished,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(54.dp)
@@ -210,14 +361,22 @@ fun PracticeScreen(
                         ) {
                             Icon(Icons.Rounded.AutoAwesome, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Next question")
+                            Text(
+                                if (state.isReview) "Continue practice"
+                                else if (timedMock) "Next mock question"
+                                else "Next question"
+                            )
                         }
+
                     }
                 }
             }
         }
     }
 }
+
+private const val MOCK_QUESTION_COUNT = 10
+private const val MOCK_DURATION_MILLIS = 15 * 60 * 1000L
 
 @Composable
 private fun QuestionCard(

@@ -63,6 +63,7 @@ import com.example.auth.configureAppCheck
 import com.example.auth.signOutSafely
 import com.example.data.Chapter
 import com.example.data.LakshyaRepository
+import com.example.data.PracticeStudyRepository
 import com.example.data.SocialRepository
 import com.example.data.UiState
 import com.example.data.UserProfile
@@ -203,6 +204,9 @@ private fun AuthenticatedLakshyaApp(
     }
     val lakshyaRepo = remember(db) { LakshyaRepository(db) }
     val socialRepo = remember(db) { SocialRepository(db) }
+    val practiceStudyRepo = remember(context.applicationContext, uid) {
+        PracticeStudyRepository(context.applicationContext, uid)
+    }
 
     val lakshyaVm: LakshyaViewModel = viewModel(
         key = "lakshya_$uid",
@@ -219,7 +223,7 @@ private fun AuthenticatedLakshyaApp(
     val arjunaVm: ArjunaViewModel = viewModel(
         key = "arjuna_$uid",
         factory = viewModelFactory {
-            initializer { ArjunaViewModel(uid, lakshyaRepo) }
+            initializer { ArjunaViewModel(uid, lakshyaRepo, practiceStudyRepo) }
         }
     )
 
@@ -362,6 +366,7 @@ private fun MainStudyShell(
     val arjunaLessonsState by arjunaVm.lessonsState.collectAsStateWithLifecycle()
     val arjunaStreamState by arjunaVm.streamState.collectAsStateWithLifecycle()
     val practiceQuestion by arjunaVm.practiceQuestion.collectAsStateWithLifecycle()
+    val practiceSummary by arjunaVm.practiceSummary.collectAsStateWithLifecycle()
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
@@ -433,6 +438,7 @@ private fun MainStudyShell(
                             subject = target.subject,
                             chapter = target.chapter,
                             questionState = practiceQuestion,
+                            studySummary = practiceSummary,
                             onGenerateQuestion = { difficulty ->
                                 arjunaVm.generatePracticeQuestion(
                                     examTrack = profile.examTrack,
@@ -440,6 +446,10 @@ private fun MainStudyShell(
                                     topic = target.chapter.title,
                                     difficulty = difficulty
                                 )
+                            },
+                            onLoadMistakeReview = { arjunaVm.loadNextMistakeReview() },
+                            onRecordAnswer = { question, selectedIndex, isReview ->
+                                arjunaVm.recordPracticeAnswer(question, selectedIndex, isReview)
                             },
                             onBack = {
                                 practiceTarget = null

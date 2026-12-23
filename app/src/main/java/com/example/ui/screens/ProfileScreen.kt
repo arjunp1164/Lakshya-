@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.ExamTemplates
 import com.example.data.UserProfile
+import com.example.ui.components.AppUpdateCard
 import com.example.reminders.StudyReminderScheduler
 import com.example.ui.components.LakshyaCard
 import com.example.ui.components.StreakBadge
@@ -311,6 +312,10 @@ fun ProfileScreen(
                     }
                 }
             }
+        }
+
+        item {
+            AppUpdateCard()
         }
 
         // Sign Out

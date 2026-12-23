@@ -9,6 +9,8 @@ import com.example.data.ArjunaMessage
 import com.example.data.Chapter
 import com.example.data.LakshyaRepository
 import com.example.data.PracticeQuestion
+import com.example.data.PracticeStudyRepository
+import com.example.data.PracticeStudySummary
 import com.example.data.UiState
 import com.example.data.UserProfile
 import com.example.data.extractRootFirestoreMessage
@@ -34,13 +36,14 @@ sealed interface ArjunaStreamState {
 sealed interface PracticeQuestionState {
     data object Idle : PracticeQuestionState
     data object Loading : PracticeQuestionState
-    data class Ready(val question: PracticeQuestion) : PracticeQuestionState
+    data class Ready(val question: PracticeQuestion, val isReview: Boolean = false) : PracticeQuestionState
     data class Error(val message: String) : PracticeQuestionState
 }
 
 class ArjunaViewModel(
     private val uid: String,
     private val lakshyaRepo: LakshyaRepository,
+    private val practiceStudyRepo: PracticeStudyRepository,
     private val aiRepo: ArjunaAiRepository = ArjunaAiRepository()
 ) : ViewModel() {
 
@@ -81,6 +84,8 @@ class ArjunaViewModel(
 
     private val _practiceQuestion = MutableStateFlow<PracticeQuestionState>(PracticeQuestionState.Idle)
     val practiceQuestion: StateFlow<PracticeQuestionState> = _practiceQuestion.asStateFlow()
+    private val _practiceSummary = MutableStateFlow(practiceStudyRepo.summary())
+    val practiceSummary: StateFlow<PracticeStudySummary> = _practiceSummary.asStateFlow()
 
     private val _toast = MutableStateFlow<String?>(null)
     val toast: StateFlow<String?> = _toast.asStateFlow()
@@ -98,19 +103,45 @@ class ArjunaViewModel(
             _practiceQuestion.value = PracticeQuestionState.Loading
             try {
                 val question = aiRepo.generatePracticeQuestion(examTrack, subject, topic, difficulty)
+                    .copy(
+                        examTrack = examTrack,
+                        subject = subject,
+                        topic = topic,
+                        difficulty = difficulty
+                    )
+                practiceStudyRepo.cacheQuestion(question)
                 _practiceQuestion.value = PracticeQuestionState.Ready(question)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e("ArjunaVM", "Practice question generation failed", e)
-                _practiceQuestion.value = PracticeQuestionState.Error(
-                    aiFailureMessage(
-                        e,
-                        "ARJUNA couldn't create a question. Check your connection and try again."
+                val cached = practiceStudyRepo.nextCachedQuestion(examTrack, subject, topic, difficulty)
+                _practiceQuestion.value = if (cached != null) {
+                    PracticeQuestionState.Ready(cached)
+                } else {
+                    PracticeQuestionState.Error(
+                        aiFailureMessage(
+                            e,
+                            "ARJUNA couldn't create a question. Check your connection and try again."
+                        )
                     )
-                )
+                }
             }
         }
+    }
+
+    fun loadNextMistakeReview() {
+        val review = practiceStudyRepo.nextDueReview()
+        _practiceQuestion.value = if (review != null) {
+            PracticeQuestionState.Ready(review.question, isReview = true)
+        } else {
+            PracticeQuestionState.Error("No mistake reviews are due yet. New mistakes become available tomorrow.")
+        }
+    }
+
+    fun recordPracticeAnswer(question: PracticeQuestion, selectedIndex: Int, isReview: Boolean) {
+        practiceStudyRepo.recordAnswer(question, selectedIndex, isReview)
+        _practiceSummary.value = practiceStudyRepo.summary()
     }
 
     fun clearPracticeQuestion() {
