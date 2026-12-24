@@ -77,7 +77,7 @@ class ArjunaAiRepository {
             {"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"..."}
             correctIndex must be 0, 1, 2, or 3. Explain the solution step by step, including why the correct answer is correct.
         """.trimIndent()
-        val response = Firebase.ai.generativeModel("gemini-2.5-flash").generateContent(prompt).text
+        val response = Firebase.ai.generativeModel("gemini-3.5-flash-lite").generateContent(prompt).text
             ?: throw IllegalStateException("ARJUNA returned an empty practice question.")
         return parsePracticeQuestionResponse(response)
     }
