@@ -7,6 +7,7 @@ on:
       - master
     tags:
       - 'v*'
+      - 'V*'
   workflow_dispatch:
 
 jobs:
@@ -59,7 +60,7 @@ jobs:
           if-no-files-found: error
 
   release-apk:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/V')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -104,7 +105,7 @@ jobs:
             exit 1
           fi
           chmod +x gradlew
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${GITHUB_REF_NAME#[vV]}"
           ./gradlew assembleRelease --no-daemon --no-configuration-cache \
             -PappVersionName="$VERSION" \
             -PappVersionCode="$GITHUB_RUN_NUMBER"
@@ -115,5 +116,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             app/build/outputs/apk/release/app-release.apk \
-            --title "Lakshya ${GITHUB_REF_NAME#v}" \
+            --title "Lakshya ${GITHUB_REF_NAME#[vV]}" \
             --generate-notes
