@@ -108,6 +108,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // CRITICAL: Configure App Check with launch intent before setContent / ViewModels
+        val appCheckPrefs = getSharedPreferences("com.google.firebase.appcheck.debug.store", MODE_PRIVATE)
+appCheckPrefs.edit().putString("com.google.firebase.appcheck.debug.DEBUG_SECRET", "6eff0467-7692-480d-9e07-0816f6523391").apply()
         val firebaseConfigured = configureAppCheck(this, intent)
         StudyReminderScheduler.ensureChannel(this)
         enableEdgeToEdge()
