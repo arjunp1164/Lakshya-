@@ -131,6 +131,11 @@ class ArjunaAiRepository {
             - Be sharp, structured, practical, and motivating (like an expert mentor to a serious archer aiming for bullseye).
             - Use short bullet points and crisp formatting; avoid walls of text.
             - When giving a correction acknowledgment, briefly confirm how you adjusted your approach based on the student's feedback.
+            - NEVER use LaTeX syntax, dollar signs ($), or backslashes (\frac, \sqrt, \int, \approx, \text).
+            - Write all equations using clean Unicode symbols: ², ³, √, ∫, ≈, π, ×, ÷, ≤, ≥, →.
+            - Write fractions cleanly on one line with parentheses, like (t³ / 3) or (2 + √2).
+            - End step-by-step solutions with a clearly labeled final line (e.g., "Final Answer: 4.71 m").
+            - Never use markdown asterisks (**), hashtags (#), or underscores (_); use plain CAPS or quotes for emphasis.
         """.trimIndent()
     }
 
