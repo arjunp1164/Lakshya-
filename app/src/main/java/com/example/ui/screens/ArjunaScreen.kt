@@ -61,6 +61,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.ArjunaLesson
 import com.example.data.ArjunaMessage
@@ -269,7 +270,7 @@ fun ArjunaScreen(
                          )
                          quickPrompts.forEach { (label, promptText) ->
                              SuggestionChip(
-                                 onClick = { onSendMessage(promptText) },
+                                 onClick = { onSendPrompt(promptText) },
                                  label = { Text(label, fontSize = 12.sp) }
                              )
                          }
