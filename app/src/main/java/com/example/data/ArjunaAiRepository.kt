@@ -54,7 +54,25 @@ internal fun parsePracticeQuestionResponse(response: String): PracticeQuestion {
     ) {
         throw IllegalStateException("ARJUNA returned an incomplete practice question. Please try again.")
     }
-    return PracticeQuestion(question, options, correctIndex, explanation)
+        return PracticeQuestion(
+        question = cleanMathFormatting(question),
+        options = options.map { cleanMathFormatting(it) },
+        correctIndex = correctIndex,
+        explanation = cleanMathFormatting(explanation)
+    )
+        }
+
+private fun cleanMathFormatting(input: String): String {
+    return input
+        .replace("$", "")
+        .replace(Regex("""\\text\{([^}]*)\}"""), "$1")
+        .replace(Regex("""\\sqrt\{([^}]*)\}"""), "√$1")
+        .replace(Regex("""\\frac\{([^}]*)\}\{([^}]*)\}"""), "($1/$2)")
+        .replace("^2", "²")
+        .replace("^3", "³")
+        .replace("\\pi", "π")
+        .replace("\\times", "×")
+        .trim()
 }
 
 class ArjunaAiRepository {
@@ -73,6 +91,10 @@ class ArjunaAiRepository {
             Difficulty: $difficulty
             Write a fresh question; do not reproduce or claim it is from a real past examination.
             Provide exactly four concise answer options and one correct answer.
+            FORMATTING RULES (STRICT):
+            - NEVER use LaTeX syntax, dollar signs ($), or backslashes (\text, \sqrt, \frac, \pi).
+            - Write units cleanly in plain text like "m/s" or "m/s²" (never "\text{m/s}").
+            - Use clean Unicode symbols: ², ³, √, ∫, ≈, π, ×, ÷, ≤, ≥, → (e.g., write "√8 m/s", not "\sqrt{8}").
             Return only valid JSON with this shape:
             {"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"..."}
             correctIndex must be 0, 1, 2, or 3. Explain the solution step by step, including why the correct answer is correct.
