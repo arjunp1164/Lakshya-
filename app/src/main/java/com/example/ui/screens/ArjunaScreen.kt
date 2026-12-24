@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.example.ui.components.ArjunaFormattedMessage
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -255,6 +257,24 @@ fun ArjunaScreen(
                                         label = { Text(if (msg.feedback == "CORRECTED") "Corrected" else "Correct Me") }
                                     )
                                 }
+                     Spacer(modifier = Modifier.height(6.dp))
+                     Row( 
+                         modifier = Modifier.horizontalScroll(rememberScrollState()),
+                         horizontalArrangement = Arrangement.spacedBy(8.dp)
+                     ) {
+                         val quickPrompts = listOf(
+                             "⚡ Shortcut" to "Give me a fast JEE shortcut or elimination trick for this problem.",
+                             "📝 Similar PYQ" to "Give me one similar JEE Main level practice question on this exact concept.",
+                             "🔍 Simpler" to "Explain the hardest step above in simpler words."
+                         )
+                         quickPrompts.forEach { (label, promptText) ->
+                             SuggestionChip(
+                                 onClick = { onSendMessage(promptText) },
+                                 label = { Text(label, fontSize = 12.sp) }
+                             )
+                         }
+                     }
+                     
                             }
                         }
                     }
