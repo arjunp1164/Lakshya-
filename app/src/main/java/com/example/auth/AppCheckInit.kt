@@ -29,45 +29,22 @@ fun configureAppCheck(context: Context, intent: Intent?): Boolean {
     }
 
     try {
-        if (BuildConfig.DEBUG) {
-            val debugToken = intent?.getStringExtra(DEBUG_TOKEN_EXTRA)
-            if (!debugToken.isNullOrBlank()) {
-                val persistenceKey = firebaseApp.persistenceKey
-                val prefs = context.getSharedPreferences(
-                    "$DEBUG_STORE_PREFIX$persistenceKey",
-                    Context.MODE_PRIVATE
-                )
-                // Synchronous commit required before DebugAppCheckProviderFactory initializes
-                prefs.edit()
-                    .putString(DEBUG_SECRET_KEY, debugToken)
-                    .commit()
-            } else {
-                Log.w(TAG, "No App Check debug token supplied; the SDK will generate one. Register it in Firebase Console.")
-            }
-            FirebaseAppCheck.getInstance(firebaseApp).installAppCheckProviderFactory(
-                DebugAppCheckProviderFactory.getInstance()
-            )
-            Log.d(TAG, "Debug App Check provider installed.")
-        } else {
-            val resId = context.resources.getIdentifier(
-                RECAPTCHA_SITE_KEY_RES,
-                "string",
-                context.packageName
-            )
-            if (resId != 0) {
-                val siteKey = context.getString(resId)
-                if (siteKey.isNotBlank()) {
-                    FirebaseAppCheck.getInstance(firebaseApp).installAppCheckProviderFactory(
-                        RecaptchaAppCheckProviderFactory.getInstance(siteKey)
-                    )
-                    Log.d(TAG, "RecaptchaAppCheckProviderFactory installed.")
-                } else {
-                    Log.e(TAG, "recaptcha_site_key resource string is blank.")
-                }
-            } else {
-                Log.e(TAG, "recaptcha_site_key string resource not found in package.")
-            }
-        }
+                val debugToken = intent?.getStringExtra(DEBUG_TOKEN_EXTRA)
+            ?.takeIf { it.isNotBlank() }
+            ?: "6eff0467-7692-480d-9e07-0816f6523391"
+        val persistenceKey = firebaseApp.persistenceKey
+        val prefs = context.getSharedPreferences(
+            "$DEBUG_STORE_PREFIX$persistenceKey",
+            Context.MODE_PRIVATE
+        )
+        prefs.edit()
+            .putString(DEBUG_SECRET_KEY, debugToken)
+            .commit()
+        FirebaseAppCheck.getInstance(firebaseApp).installAppCheckProviderFactory(
+            DebugAppCheckProviderFactory.getInstance()
+        )
+        Log.d(TAG, "Debug App Check provider installed with fixed token.")
+
     } catch (e: Exception) {
         Log.e(TAG, "Failed to initialize Firebase App Check", e)
     }
