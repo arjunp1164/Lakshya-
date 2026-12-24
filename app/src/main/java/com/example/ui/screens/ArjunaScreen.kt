@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.ArjunaFormattedMessage
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -223,11 +224,17 @@ fun ArjunaScreen(
                                 color = if (isUser) extra.primaryAccent else extra.stageOneshot
                             )
                             Spacer(modifier = Modifier.height(4.dp))
+                         if (isUser) {
                             Text(
                                 text = msg.text,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
+                        } else {
+                            ArjunaFormattedMessage(rawText = msg.text)
+                        }
+
+
                             if (!isUser) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
