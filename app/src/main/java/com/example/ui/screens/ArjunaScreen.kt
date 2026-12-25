@@ -468,9 +468,7 @@ fun ArjunaScreen(
                             )
                         }
                     }
-            }
         }
-        
         // Composer
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -649,5 +647,4 @@ fun ArjunaScreen(
             }
         }
     }
-}
 }
