@@ -598,8 +598,9 @@ fun SyllabusScreen(
             chapter = targetChapter,
             subjectName = targetSubject,
             onSaveTimestampNote = { updatedNotes ->
-                onUpdateChapter(targetChapter.id, targetChapter.title, updatedNotes, targetChapter.difficulty)
-                videoStudyChapter = targetChapter.copy(notes = updatedNotes)
+                onUpdateChapter(targetChapter.id, targetChapter.title, updatedNotes, ChapterDifficulty.valueOf(targetChapter.difficulty))
+                videoStudyChapter = targetChapter.copy(note = updatedNotes)
+
             },
             onMarkOneshotDone = {
                 if (!targetChapter.oneshotDone) {
@@ -765,7 +766,7 @@ private fun ChapterMasteryCard(
                 border = BorderStroke(1.dp, extra.primaryAccent.copy(alpha = 0.45f))
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.PlayArrow,
+                    imageVector = Icons.Rounded.School,
                     contentDescription = null,
                     tint = extra.primaryAccent,
                     modifier = Modifier.size(18.dp)
@@ -801,7 +802,7 @@ private fun YouTubeTimestampPlayerDialog(
     var activeVideoId by remember { mutableStateOf<String?>(null) }
     var currentSeconds by remember { mutableStateOf(0) }
     var noteDraft by remember { mutableStateOf("") }
-    var notesText by remember(chapter.id) { mutableStateOf(chapter.notes) }
+    var notesText by remember(chapter.id) { mutableStateOf(chapter.note) }
 
     fun extractYouTubeId(raw: String): String? {
         val trimmed = raw.trim()
