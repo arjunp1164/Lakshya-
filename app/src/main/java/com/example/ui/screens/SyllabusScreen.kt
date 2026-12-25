@@ -598,7 +598,7 @@ fun SyllabusScreen(
             chapter = targetChapter,
             subjectName = targetSubject,
             onSaveTimestampNote = { updatedNotes ->
-                onUpdateChapter(targetChapter.id, targetChapter.title, updatedNotes, ChapterDifficulty.entries.firstOrNull { it.name == targetChapter.difficulty } ?: ChapterDifficulty.MEDIUM)
+                onUpdateChapter(targetChapter.id, targetChapter.title, ChapterDifficulty.entries.firstOrNull { it.name == targetChapter.difficulty } ?: ChapterDifficulty.MEDIUM, updatedNotes)
                 videoStudyChapter = targetChapter.copy(note = updatedNotes)
 
             },
