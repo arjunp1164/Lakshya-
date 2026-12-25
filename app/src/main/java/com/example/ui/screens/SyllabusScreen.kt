@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import com.example.ui.components.ArjunaFormattedMessage
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
