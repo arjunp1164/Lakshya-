@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.BorderStroke
@@ -119,12 +123,112 @@ fun DashboardScreen(
         DateUtils.last7DayKeys().map { (key, label) -> label to (logMap[key]?.minutes?.toInt() ?: 0) }
     }
     val daysLeft = remember(profile.targetDateText) { DateUtils.daysUntil(profile.targetDateText) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pacerPrefs = remember { context.getSharedPreferences("lakshya_pacer", android.content.Context.MODE_PRIVATE) }
+    var targetExamMillis by remember {
+        mutableStateOf(pacerPrefs.getLong("target_exam_millis", System.currentTimeMillis() + 60L * 24 * 60 * 60 * 1000))
+    }
+    var showExamDatePicker by remember { mutableStateOf(false) }
 
+    val targetDaysLeft = remember(targetExamMillis) {
+        ((targetExamMillis - System.currentTimeMillis()) / (24L * 60 * 60 * 1000)).coerceAtLeast(1L)
+    }
+    val unmasteredCount = remember(chapters) {
+        chapters.count { !(it.oneshotDone && it.notesDone && it.dppDone && it.pyqsDone) }
+    }
+    val studyWeeksLeft = remember(targetDaysLeft) { ((targetDaysLeft - 15L).coerceAtLeast(7L) / 7.0) }
+    val chaptersPerWeek = remember(unmasteredCount, studyWeeksLeft) {
+        if (unmasteredCount == 0) 0.0 else unmasteredCount / studyWeeksLeft
+    }
+
+    val revPrefs = remember { context.getSharedPreferences("lakshya_spaced_rev", android.content.Context.MODE_PRIVATE) }
+    var refreshTick by remember { mutableStateOf(0) }
+    val dueRevisionChapters = remember(chapters, refreshTick) {
+        val now = System.currentTimeMillis()
+        val dayMs = 24L * 60 * 60 * 1000
+        chapters.filter { ch ->
+            val isMastered = ch.oneshotDone && ch.notesDone && ch.dppDone && ch.pyqsDone
+            if (!isMastered) return@filter false
+            val saved = revPrefs.getLong("rev_${ch.id}", 0L)
+            if (saved == 0L) {
+                revPrefs.edit().putLong("rev_${ch.id}", now).apply()
+                false
+            } else {
+                ((now - saved) / dayMs) >= 1L
+            }
+        }.take(3)
+    }
+    
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+                item {
+            LakshyaCard(accentGlow = chaptersPerWeek <= 3.0) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "$targetDaysLeft Days Left • Study Pacer",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (unmasteredCount == 0) "All chapters mastered! Focus on mocks."
+                            else "$unmasteredCount chapters left • Target: ${"%.1f".format(chaptersPerWeek)} ch/week",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (chaptersPerWeek <= 3.0) extra.success else extra.primaryAccent
+                        )
+                    }
+                    OutlinedButton(onClick = { showExamDatePicker = true }) {
+                        Text("Set Date", maxLines = 1)
+                    }
+                }
+            }
+        }
+
+        if (dueRevisionChapters.isNotEmpty()) {
+            item {
+                LakshyaCard(accentGlow = false) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Spaced Revision Due (${dueRevisionChapters.size})",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = extra.primaryAccent
+                        )
+                        dueRevisionChapters.forEach { ch ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = ch.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1
+                                )
+                                TextButton(
+                                    onClick = {
+                                        revPrefs.edit().putLong("rev_${ch.id}", System.currentTimeMillis()).apply()
+                                        refreshTick++
+                                    }
+                                ) {
+                                    Text("Revised ✓")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         // Greeting Header + Streak
         item {
             Row(
@@ -626,7 +730,29 @@ fun DashboardScreen(
             }
         )
     }
-
+    if (showExamDatePicker) {
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = targetExamMillis)
+        DatePickerDialog(
+            onDismissRequest = { showExamDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { picked ->
+                            targetExamMillis = picked
+                            pacerPrefs.edit().putLong("target_exam_millis", picked).apply()
+                        }
+                        showExamDatePicker = false
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExamDatePicker = false }) { Text("Cancel") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+    
     if (showLogTimeDialog) {
         AlertDialog(
             onDismissRequest = { showLogTimeDialog = false },
