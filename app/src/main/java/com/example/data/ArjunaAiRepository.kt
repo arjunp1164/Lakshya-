@@ -160,7 +160,36 @@ class ArjunaAiRepository {
             - Never use markdown asterisks (**), hashtags (#), or underscores (_); use plain CAPS or quotes for emphasis.
         """.trimIndent()
     }
-
+    suspend fun solveDoubtFromImage(
+        bitmap: android.graphics.Bitmap,
+        examTrack: String,
+        questionHint: String = ""
+    ): String {
+        val model = createModel(
+            modelName = "gemini-3.5-flash-lite",
+            level = ThinkingLevel.LOW,
+            instruction = """
+                You are ARJUNA, Lakshya's expert $examTrack mentor.
+                Read the handwritten or printed question in the image carefully and solve it step-by-step.
+                FORMATTING RULES (STRICT):
+                - NEVER use LaTeX syntax, dollar signs, or markdown asterisks (*).
+                - Use clean Unicode symbols (², ³, √, ×, ÷, →, Δ, θ, π).
+                - End step-by-step solutions with a clear Final Answer line.
+            """.trimIndent()
+        )
+        val userPrompt = questionHint.ifBlank {
+            "Read the problem from this image and solve it step-by-step clearly."
+        }
+        val response = model.generateContent(
+            content {
+                image(bitmap)
+                text(userPrompt)
+            }
+        )
+        val raw = response.text ?: throw IllegalStateException("ARJUNA could not read this image. Try a clearer photo.")
+        return cleanMathFormatting(raw)
+    }
+    
     private fun createModel(
         modelName: String,
         level: ThinkingLevel,
