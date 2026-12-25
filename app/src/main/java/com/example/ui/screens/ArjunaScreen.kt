@@ -457,7 +457,7 @@ fun ArjunaScreen(
                         androidx.compose.foundation.layout.Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 260.dp)
+                                .height(260.dp)
                                 .verticalScroll(androidx.compose.foundation.rememberScrollState())
                         ) {
                             Text(
