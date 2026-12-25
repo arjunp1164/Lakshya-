@@ -173,25 +173,29 @@ class ArjunaAiRepository {
             - Never use markdown asterisks (**), hashtags (#), or underscores (_); use plain CAPS or quotes for emphasis.
         """.trimIndent()
     }
-    suspend fun solveDoubtFromImage(
+        suspend fun solveDoubtFromImage(
         bitmap: android.graphics.Bitmap,
         examTrack: String,
         questionHint: String = ""
     ): String {
         val model = createModel(
             modelName = "gemini-3.5-flash-lite",
-            level = ThinkingLevel.LOW,
+            level = ThinkingLevel.MEDIUM,
             instruction = """
                 You are ARJUNA, Lakshya's expert $examTrack mentor.
-                Read the handwritten or printed question in the image carefully and solve it step-by-step.
-                FORMATTING RULES (STRICT):
-                - NEVER use LaTeX syntax, dollar signs, or markdown asterisks (*).
-                - Use clean Unicode symbols (², ³, √, ×, ÷, →, Δ, θ, π).
-                - End step-by-step solutions with a clear Final Answer line.
+                Carefully inspect the image and solve the question with 100% mathematical accuracy.
+                STRICT STRUCTURE:
+                1. Start with "Detected Question:" and transcribe the exact text, numbers, options, and symbols visible in the image. (If the image is too blurry to read, say so clearly instead of guessing.)
+                2. Next, show "Step-by-Step Solution:" with clear intermediate steps and formulas.
+                3. End with "Final Answer:" clearly stated.
+                FORMATTING RULES:
+                - NEVER use LaTeX syntax, dollar signs ($), or backslashes (\).
+                - Use clean Unicode symbols (², ³, √, ×, ÷, π, θ, Δ, →, ≈).
+                - Never use markdown asterisks (**) or hashtags (#).
             """.trimIndent()
         )
         val userPrompt = questionHint.ifBlank {
-            "Read the problem from this image and solve it step-by-step clearly."
+            "Read the exact question from this image, verify all numbers and signs, and solve it step-by-step."
         }
         val response = model.generateContent(
             content {
@@ -199,9 +203,10 @@ class ArjunaAiRepository {
                 text(userPrompt)
             }
         )
-        val raw = response.text ?: throw IllegalStateException("ARJUNA could not read this image. Try a clearer photo.")
+        val raw = response.text ?: throw IllegalStateException("Empty response from Arjuna AI")
         return cleanMathFormatting(raw)
     }
+
     
     private fun createModel(
         modelName: String,
