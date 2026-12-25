@@ -16,6 +16,8 @@ object ExamTemplates {
         "JEE Main",
         "JEE Advanced",
         "NEET UG",
+        "MHT-CET (PCM)",
+        "MHT-CET (PCB)",
         "CA Foundation",
         "CA Inter",
         "CA Final",
@@ -37,6 +39,126 @@ object ExamTemplates {
     )
 
     fun starterSubjectsFor(examTrack: String): List<TemplateSubject> = when (examTrack) {
+               "MHT-CET (PCM)" -> listOf(
+            TemplateSubject(
+                name = "Physics",
+                colorIndex = 1,
+                chapters = listOf(
+                    "Rotational Dynamics" to "HARD",
+                    "Mechanical Properties of Fluids" to "MEDIUM",
+                    "Kinetic Theory of Gases & Radiation" to "MEDIUM",
+                    "Thermodynamics" to "HARD",
+                    "Oscillations" to "MEDIUM",
+                    "Superposition of Waves" to "MEDIUM",
+                    "Wave Optics" to "HARD",
+                    "Electrostatics" to "HARD",
+                    "Current Electricity" to "MEDIUM",
+                    "Magnetic Fields due to Electric Current" to "HARD",
+                    "Magnetic Materials" to "EASY",
+                    "Electromagnetic Induction" to "HARD",
+                    "AC Circuits" to "MEDIUM",
+                    "Dual Nature of Radiation & Matter" to "EASY",
+                    "Structure of Atoms & Nuclei" to "EASY",
+                    "Semiconductor Devices" to "EASY",
+                    "Class 11: Motion, Gravitation & Optics" to "MEDIUM"
+                )
+            ),
+            TemplateSubject(
+                name = "Chemistry",
+                colorIndex = 3,
+                chapters = listOf(
+                    "Solid State" to "EASY",
+                    "Solutions" to "MEDIUM",
+                    "Ionic Equilibria" to "HARD",
+                    "Chemical Thermodynamics" to "HARD",
+                    "Electrochemistry" to "HARD",
+                    "Chemical Kinetics" to "MEDIUM",
+                    "Elements of Groups 16, 17 & 18" to "MEDIUM",
+                    "Transition & Inner Transition Elements" to "MEDIUM",
+                    "Coordination Compounds" to "MEDIUM",
+                    "Halogen Derivatives" to "MEDIUM",
+                    "Alcohols, Phenols & Ethers" to "MEDIUM",
+                    "Aldehydes, Ketones & Carboxylic Acids" to "HARD",
+                    "Amines" to "MEDIUM",
+                    "Biomolecules" to "EASY",
+                    "Polymers & Green Chemistry" to "EASY",
+                    "Class 11: Basic Concepts, Bonding & Hydrocarbons" to "MEDIUM"
+                )
+            ),
+            TemplateSubject(
+                name = "Mathematics",
+                colorIndex = 2,
+                chapters = listOf(
+                    "Mathematical Logic" to "EASY",
+                    "Matrices" to "EASY",
+                    "Trigonometric Functions" to "MEDIUM",
+                    "Pair of Straight Lines" to "MEDIUM",
+                    "Vectors" to "HARD",
+                    "Line and Plane" to "HARD",
+                    "Linear Programming" to "EASY",
+                    "Differentiation" to "MEDIUM",
+                    "Applications of Derivatives" to "HARD",
+                    "Indefinite Integration" to "HARD",
+                    "Definite Integration & Applications" to "HARD",
+                    "Differential Equations" to "HARD",
+                    "Probability & Binomial Distribution" to "MEDIUM",
+                    "Class 11: Trigonometry, Straight Line & Limits" to "MEDIUM"
+                )
+            )
+        )
+        "MHT-CET (PCB)" -> listOf(
+            TemplateSubject(
+                name = "Physics",
+                colorIndex = 1,
+                chapters = listOf(
+                    "Rotational Dynamics" to "HARD",
+                    "Mechanical Properties of Fluids" to "MEDIUM",
+                    "Kinetic Theory of Gases & Radiation" to "MEDIUM",
+                    "Thermodynamics" to "HARD",
+                    "Oscillations & Superposition of Waves" to "MEDIUM",
+                    "Wave Optics" to "HARD",
+                    "Electrostatics & Current Electricity" to "HARD",
+                    "Magnetic Effects, EMI & AC Circuits" to "HARD",
+                    "Modern Physics & Semiconductors" to "EASY",
+                    "Class 11: Motion, Gravitation & Optics" to "MEDIUM"
+                )
+            ),
+            TemplateSubject(
+                name = "Chemistry",
+                colorIndex = 3,
+                chapters = listOf(
+                    "Solid State & Solutions" to "MEDIUM",
+                    "Ionic Equilibria & Chemical Thermodynamics" to "HARD",
+                    "Electrochemistry & Chemical Kinetics" to "HARD",
+                    "p, d & f Block Elements" to "MEDIUM",
+                    "Coordination Compounds" to "MEDIUM",
+                    "Halogen Derivatives, Alcohols & Phenols" to "MEDIUM",
+                    "Aldehydes, Ketones, Acids & Amines" to "HARD",
+                    "Biomolecules, Polymers & Green Chemistry" to "EASY",
+                    "Class 11: Basic Concepts, Bonding & Hydrocarbons" to "MEDIUM"
+                )
+            ),
+            TemplateSubject(
+                name = "Biology",
+                colorIndex = 4,
+                chapters = listOf(
+                    "Reproduction in Lower & Higher Plants" to "MEDIUM",
+                    "Reproduction in Lower & Higher Animals" to "MEDIUM",
+                    "Inheritance and Variation" to "HARD",
+                    "Molecular Basis of Inheritance" to "HARD",
+                    "Origin and Evolution of Life" to "EASY",
+                    "Plant Water Relation & Plant Growth" to "MEDIUM",
+                    "Respiration and Circulation" to "HARD",
+                    "Control and Co-ordination" to "HARD",
+                    "Human Health and Diseases" to "MEDIUM",
+                    "Enhancement of Food Production" to "EASY",
+                    "Biotechnology" to "MEDIUM",
+                    "Organisms, Ecosystems & Biodiversity" to "EASY",
+                    "Class 11: Cell, Biomolecules & Human Physiology" to "MEDIUM"
+                )
+            )
+        )
+        
         "JEE Main", "JEE Advanced" -> listOf(
             TemplateSubject(
                 name = "Physics",
