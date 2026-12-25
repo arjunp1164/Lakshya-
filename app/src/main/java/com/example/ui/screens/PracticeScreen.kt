@@ -429,27 +429,69 @@ private fun QuestionCard(
 private fun AnswerExplanation(question: PracticeQuestion, selectedOption: Int) {
     val extra = LocalLakshyaColors.current
     val isCorrect = selectedOption == question.correctIndex
+    val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copiedPrompt by remember(question, selectedOption) { mutableStateOf(false) }
+
     LakshyaCard(accentGlow = isCorrect) {
         Column(
             modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                if (isCorrect) "Bullseye! Correct answer." else "Not quite — review the solution.",
+                if (isCorrect) "Bullseye! Correct answer." else "Missed this one — saved to Mistake Vault",
                 style = MaterialTheme.typography.titleMedium,
-                color = if (isCorrect) extra.success else extra.warning
+                color = if (isCorrect) extra.success else MaterialTheme.colorScheme.error
             )
             Text(
-                "Answer: ${'A' + question.correctIndex}. ${question.options[question.correctIndex]}",
-                style = MaterialTheme.typography.titleSmall
+                "Answer: ${'A' + question.correctIndex}" +
+                    if (!isCorrect && selectedOption >= 0) "  •  You picked: ${'A' + selectedOption}" else "",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
             )
             LinearProgressIndicator(
                 progress = { if (isCorrect) 1f else 0.35f },
-                color = if (isCorrect) extra.success else extra.warning,
+                color = if (isCorrect) extra.success else extra.primaryAccent,
                 modifier = Modifier.fillMaxWidth()
             )
-            Text("Arjuna's explanation", style = MaterialTheme.typography.labelLarge, color = extra.primaryAccent)
-            Text(question.explanation, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "Arjuna's explanation",
+                style = MaterialTheme.typography.labelLarge,
+                color = extra.primaryAccent
+            )
+            Text(
+                question.explanation,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            if (!isCorrect) {
+                OutlinedButton(
+                    onClick = {
+                        val pickedLabel = if (selectedOption >= 0) "${'A' + selectedOption}" else "None"
+                        val correctLabel = "${'A' + question.correctIndex}"
+                        val diagnosticPrompt =
+                            "I got this ${question.topic} question wrong. I picked option $pickedLabel instead of $correctLabel. " +
+                                "Explain the exact concept trap I fell into and give me 1 quick trick so I never miss it again:\n\n" +
+                                question.question
+                        clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(diagnosticPrompt))
+                        copiedPrompt = true
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, extra.primaryAccent.copy(alpha = 0.5f))
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = extra.primaryAccent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (copiedPrompt) "Prompt copied! Open Arjuna & paste"
+                        else "Ask Arjuna Why I Missed This"
+                    )
+                }
+            }
         }
     }
 }
