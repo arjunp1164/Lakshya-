@@ -468,8 +468,6 @@ fun ArjunaScreen(
                             )
                         }
                     }
-
-                
             }
         }
         
@@ -652,4 +650,4 @@ fun ArjunaScreen(
         }
     }
 }
-} 
+
