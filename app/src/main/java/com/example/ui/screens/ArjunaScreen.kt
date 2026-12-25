@@ -204,7 +204,7 @@ fun ArjunaScreen(
                      }
                   }
                }
-
+           }
 
         // Chat Stream
         LazyColumn(
