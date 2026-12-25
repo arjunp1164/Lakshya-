@@ -147,7 +147,122 @@ fun DashboardScreen(
                 StreakBadge(streakDays = profile.streakDays)
             }
         }
+            // Today's Autopilot Card
+            item {
+                val nextChapter = remember(chapters) {
+                    chapters.firstOrNull {
+                        it.difficulty == "HIGH_WEIGHT" &&
+                            (!it.oneshotDone || !it.notesDone || !it.dppDone || !it.pyqsDone)
+                    } ?: chapters.firstOrNull {
+                        !it.oneshotDone || !it.notesDone || !it.dppDone || !it.pyqsDone
+                    }
+                }
+                val subjectName = remember(nextChapter, subjects) {
+                    subjects.firstOrNull { it.id == nextChapter?.subjectId }?.name ?: profile.examTrack
+                }
+                val nextStageLabel = when {
+                    nextChapter == null -> "All chapters completed!"
+                    !nextChapter.oneshotDone -> "Step 1: Watch Oneshot Lecture"
+                    !nextChapter.notesDone -> "Step 2: Revise Chapter Notes"
+                    !nextChapter.dppDone -> "Step 3: Solve Chapter DPP"
+                    else -> "Step 4: Practice Exam PYQs"
+                }
 
+                LakshyaCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    accentGlow = true
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = extra.primaryAccent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "TODAY'S AUTOPILOT",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = extra.primaryAccent
+                                )
+                            }
+                            Text(
+                                text = "${profile.streakDays}d streak",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        if (nextChapter != null) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = nextChapter.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "$subjectName • $nextStageLabel",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = onOpenSyllabus,
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = extra.primaryAccent,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                ) {
+                                    Text("Start Now", maxLines = 1)
+                                }
+                                OutlinedButton(
+                                    onClick = onOpenArjuna,
+                                    modifier = Modifier.weight(1f),
+                                    border = BorderStroke(1.dp, extra.primaryAccent.copy(alpha = 0.5f))
+                                ) {
+                                    Text("Ask Arjuna", maxLines = 1)
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = "You're caught up! Practice mixed PYQs or ask Arjuna for a rapid quiz.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Button(
+                                onClick = onOpenArjuna,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = extra.primaryAccent,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                )
+                            ) {
+                                Text("Start Rapid Quiz with Arjuna")
+                            }
+                        }
+                    }
+                }
+            }
+            
         // Reminder Banner
         item {
             LakshyaCard(
