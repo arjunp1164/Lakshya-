@@ -96,7 +96,8 @@ fun SyllabusScreen(
     var showTemplateDialog by remember { mutableStateOf(false) }
     var editingChapter by remember { mutableStateOf<Chapter?>(null) }
     var completionFilter by remember { mutableStateOf("All") }
-
+    var videoStudyChapter by remember { mutableStateOf<Chapter?>(null) }
+    
     val subjectMap = remember(subjects) { subjects.associateBy { it.id } }
 
     val filteredChapters = remember(chapters, selectedSubjectId, searchQuery, completionFilter) {
@@ -319,7 +320,8 @@ fun SyllabusScreen(
                             onToggleStage = { stage -> onToggleStage(chapter, stage) },
                             onEdit = { editingChapter = chapter },
                             onDelete = { onDeleteChapter(chapter.id) },
-                            onPractice = { onPracticeChapter(chapter, subject?.name ?: "General") }
+                            onPractice = { onPracticeChapter(chapter, subject?.name ?: "General") },
+                            onWatchVideo = { videoStudyChapter = chapter }
                         )
                     }
                 }
@@ -342,7 +344,8 @@ fun SyllabusScreen(
                             onToggleStage = { stage -> onToggleStage(chapter, stage) },
                             onEdit = { editingChapter = chapter },
                             onDelete = { onDeleteChapter(chapter.id) },
-                            onPractice = { onPracticeChapter(chapter, subject?.name ?: "General") }
+                            onPractice = { onPracticeChapter(chapter, subject?.name ?: "General") },
+                            onWatchVideo = { videoStudyChapter = chapter }
                         )
                     }
                 }
@@ -357,7 +360,8 @@ fun SyllabusScreen(
                             onToggleStage = { stage -> onToggleStage(chapter, stage) },
                             onEdit = { editingChapter = chapter },
                             onDelete = { onDeleteChapter(chapter.id) },
-                            onPractice = { onPracticeChapter(chapter, subject?.name ?: "General") }
+                            onPractice = { onPracticeChapter(chapter, subject?.name ?: "General") },
+                            onWatchVideo = { videoStudyChapter = chapter }
                         )
                     }
                 }
@@ -587,6 +591,25 @@ fun SyllabusScreen(
             }
         )
     }
+        if (videoStudyChapter != null) {
+        val targetChapter = videoStudyChapter!!
+        val targetSubject = subjectMap[targetChapter.subjectId]?.name ?: examTrack
+        YouTubeTimestampPlayerDialog(
+            chapter = targetChapter,
+            subjectName = targetSubject,
+            onSaveTimestampNote = { updatedNotes ->
+                onUpdateChapter(targetChapter.id, targetChapter.title, updatedNotes, targetChapter.difficulty)
+                videoStudyChapter = targetChapter.copy(notes = updatedNotes)
+            },
+            onMarkOneshotDone = {
+                if (!targetChapter.oneshotDone) {
+                    onToggleStage(targetChapter, ChapterStage.ONESHOT)
+                }
+            },
+            onDismiss = { videoStudyChapter = null }
+        )
+        }
+        
 }
 
 @Composable
@@ -597,7 +620,8 @@ private fun ChapterMasteryCard(
     onToggleStage: (ChapterStage) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onPractice: () -> Unit
+    onPractice: () -> Unit,
+    onWatchVideo: () -> Unit
 ) {
     val extra = LocalLakshyaColors.current
     val diff = ChapterDifficulty.fromRaw(chapter.difficulty)
@@ -734,6 +758,22 @@ private fun ChapterMasteryCard(
                     modifier = Modifier.weight(1f)
                 )
             }
+                        Spacer(modifier = Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = onWatchVideo,
+                modifier = Modifier.fillMaxWidth(),
+                border = BorderStroke(1.dp, extra.primaryAccent.copy(alpha = 0.45f))
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = extra.primaryAccent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Watch Lecture & Timestamp Notes", maxLines = 1)
+            }
+            
             Spacer(modifier = Modifier.height(10.dp))
             OutlinedButton(
                 onClick = onPractice,
@@ -747,4 +787,193 @@ private fun ChapterMasteryCard(
             }
         }
     }
+}
+@Composable
+private fun YouTubeTimestampPlayerDialog(
+    chapter: Chapter,
+    subjectName: String,
+    onSaveTimestampNote: (String) -> Unit,
+    onMarkOneshotDone: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val extra = LocalLakshyaColors.current
+    var youtubeInput by remember { mutableStateOf("") }
+    var activeVideoId by remember { mutableStateOf<String?>(null) }
+    var currentSeconds by remember { mutableStateOf(0) }
+    var noteDraft by remember { mutableStateOf("") }
+    var notesText by remember(chapter.id) { mutableStateOf(chapter.notes) }
+
+    fun extractYouTubeId(raw: String): String? {
+        val trimmed = raw.trim()
+        if (trimmed.length == 11 && !trimmed.contains("/") && !trimmed.contains(" ")) return trimmed
+        val regex = Regex("(?:v=|youtu\\.be/|embed/|shorts/)([A-Za-z0-9_-]{11})")
+        return regex.find(trimmed)?.groupValues?.getOrNull(1)
+    }
+
+    fun formatTimestamp(sec: Int): String {
+        val mins = sec / 60
+        val rem = sec % 60
+        return "%02d:%02d".format(mins, rem)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text(chapter.title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text(
+                    "$subjectName • In-App Lecture & Timestamp Notes",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = extra.primaryAccent
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = youtubeInput,
+                        onValueChange = { youtubeInput = it },
+                        placeholder = { Text("Paste YouTube URL or 11-char ID", style = MaterialTheme.typography.bodySmall) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            extractYouTubeId(youtubeInput)?.let { id ->
+                                activeVideoId = id
+                                currentSeconds = 0
+                            }
+                        }
+                    ) {
+                        Text("Load")
+                    }
+                }
+
+                if (activeVideoId != null) {
+                    val vid = activeVideoId!!
+                    val iframeHtml = remember(vid) {
+                        """
+                        <!DOCTYPE html>
+                        <html>
+                        <body style="margin:0;background:#000;">
+                        <div id="player"></div>
+                        <script src="https://youtube.com"></script>
+                        <script>
+                          var player;
+                          function onYouTubeIframeAPIReady() {
+                            player = new YT.Player('player', {
+                              height: '190',
+                              width: '100%',
+                              videoId: '$vid',
+                              playerVars: { 'playsinline': 1, 'rel': 0 }
+                            });
+                          }
+                          function getCurrentSec() {
+                            return (player && player.getCurrentTime) ? Math.floor(player.getCurrentTime()) : 0;
+                          }
+                        </script>
+                        </body>
+                        </html>
+                        """.trimIndent()
+                    }
+
+                    var webViewRef by remember { mutableStateOf<android.webkit.WebView?>(null) }
+
+                    androidx.compose.ui.viewinterop.AndroidView(
+                        factory = { ctx ->
+                            android.webkit.WebView(ctx).apply {
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.mediaPlaybackRequiresUserGesture = false
+                                loadDataWithBaseURL("https://youtube.com", iframeHtml, "text/html", "UTF-8", null)
+                                webViewRef = this
+                            }
+                        },
+                        update = { view ->
+                            webViewRef = view
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(190.dp)
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = noteDraft,
+                            onValueChange = { noteDraft = it },
+                            placeholder = { Text("Note at current time...", style = MaterialTheme.typography.bodySmall) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = {
+                                val textToSave = noteDraft.trim().ifEmpty { "Key concept point" }
+                                val view = webViewRef
+                                if (view != null) {
+                                    view.evaluateJavascript("getCurrentSec()") { rawSec ->
+                                        val sec = rawSec?.trim('"')?.toIntOrNull() ?: currentSeconds
+                                        currentSeconds = sec
+                                        val stampedLine = "[${formatTimestamp(sec)}] $textToSave"
+                                        val updated = if (notesText.isBlank()) stampedLine else "$notesText\n$stampedLine"
+                                        notesText = updated
+                                        noteDraft = ""
+                                        onSaveTimestampNote(updated)
+                                    }
+                                }
+                            }
+                        ) {
+                            Text("+ Stamp")
+                        }
+                    }
+                } else {
+                    Text(
+                        "Paste any YouTube lecture link above to watch inside Lakshya without distractions and bookmark timestamped notes.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (notesText.isNotBlank()) {
+                    Text(
+                        "Saved Chapter Notes:",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = extra.primaryAccent
+                    )
+                    Text(
+                        notesText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 5
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onMarkOneshotDone()
+                    onDismiss()
+                }
+            ) {
+                Text("Mark Oneshot Done")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close")
+            }
+        }
+    )
 }
