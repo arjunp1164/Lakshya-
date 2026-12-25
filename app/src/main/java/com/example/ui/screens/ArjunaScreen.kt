@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import com.example.ui.components.ArjunaFormattedMessage
@@ -97,7 +98,35 @@ fun ArjunaScreen(
     var showMemorySheet by remember { mutableStateOf(false) }
     var correctingMessage by remember { mutableStateOf<ArjunaMessage?>(null) }
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val aiRepo = remember { com.example.data.ArjunaAiRepository() }
+    var isScanningDoubt by remember { mutableStateOf(false) }
+    var scannedSolution by remember { mutableStateOf<String?>(null) }
+    var scanError by remember { mutableStateOf<String?>(null) }
 
+    val snapDoubtLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.TakePicturePreview()
+    ) { bitmap ->
+        if (bitmap != null) {
+            isScanningDoubt = true
+            scanError = null
+            scope.launch {
+                try {
+                    val answer = aiRepo.solveDoubtFromImage(
+                        bitmap = bitmap,
+                        examTrack = profile.examTrack.ifBlank { "JEE" },
+                        questionHint = input.trim()
+                    )
+                    scannedSolution = answer
+                } catch (e: Exception) {
+                    scanError = e.message ?: "Could not scan photo. Try again."
+                } finally {
+                    isScanningDoubt = false
+                }
+            }
+        }
+    }
+    
     LaunchedEffect(prefillPrompt) {
         if (!prefillPrompt.isNullOrBlank()) {
             onSendPrompt(prefillPrompt)
@@ -374,13 +403,55 @@ fun ArjunaScreen(
                 }
             }
         }
-
+        if (isScanningDoubt || scannedSolution != null || scanError != null) {
+            LakshyaCard(accentGlow = true) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isScanningDoubt) "Scanning doubt image..." else "Snap-a-Doubt Solution",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = extra.primaryAccent
+                        )
+                        if (!isScanningDoubt) {
+                            TextButton(onClick = { scannedSolution = null; scanError = null }) {
+                                Text("Close")
+                            }
+                        }
+                    }
+                    if (isScanningDoubt) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    } else if (scanError != null) {
+                        Text(scanError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    } else if (scannedSolution != null) {
+                        Text(scannedSolution!!, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+        
         // Composer
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+                        IconButton(
+                onClick = { snapDoubtLauncher.launch(null) },
+                enabled = !isScanningDoubt
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CameraAlt,
+                    contentDescription = "Snap a doubt",
+                    tint = extra.primaryAccent
+                )
+                        }
             OutlinedTextField(
                 value = input,
                 onValueChange = { if (it.length <= 1000) input = it },
