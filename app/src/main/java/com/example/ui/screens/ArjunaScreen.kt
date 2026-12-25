@@ -158,7 +158,7 @@ fun ArjunaScreen(
                 Spacer(modifier = Modifier.width(4.dp))
                 Text("Memory")
             }
-
+        }
         // Quick Prompts Row
         LazyRow(
            modifier = Modifier
@@ -203,9 +203,8 @@ fun ArjunaScreen(
                         )
                      }
                   }
-               }
-           }
-
+              } 
+        }
         // Chat Stream
         LazyColumn(
             state = listState,
