@@ -798,95 +798,143 @@ private fun YouTubeTimestampPlayerDialog(
     onDismiss: () -> Unit
 ) {
     val extra = LocalLakshyaColors.current
-    var youtubeInput by remember { mutableStateOf("") }
     var activeVideoId by remember { mutableStateOf<String?>(null) }
-    var currentSeconds by remember { mutableStateOf(0) }
+    var urlInput by remember { mutableStateOf("") }
+    var showSearchBrowser by remember { mutableStateOf(true) }
+    var elapsedSeconds by remember(activeVideoId) { mutableStateOf(0) }
+    var isTimerRunning by remember(activeVideoId) { mutableStateOf(true) }
     var noteDraft by remember { mutableStateOf("") }
     var notesText by remember(chapter.id) { mutableStateOf(chapter.note) }
+
+    LaunchedEffect(activeVideoId, isTimerRunning) {
+        if (activeVideoId != null && isTimerRunning) {
+            while (true) {
+                kotlinx.coroutines.delay(1000L)
+                elapsedSeconds += 1
+            }
+        }
+    }
 
     fun extractYouTubeId(raw: String): String? {
         val trimmed = raw.trim()
         if (trimmed.length == 11 && !trimmed.contains("/") && !trimmed.contains(" ")) return trimmed
-        val regex = Regex("(?:v=|youtu\\.be/|embed/|shorts/)([A-Za-z0-9_-]{11})")
+        val regex = Regex("(?:v=|youtu\\.be/|embed/|shorts/|live/)([A-Za-z0-9_-]{11})")
         return regex.find(trimmed)?.groupValues?.getOrNull(1)
     }
 
     fun formatTimestamp(sec: Int): String {
-        val mins = sec / 60
+        val hrs = sec / 3600
+        val mins = (sec % 3600) / 60
         val rem = sec % 60
-        return "%02d:%02d".format(mins, rem)
+        return if (hrs > 0) "%d:%02d:%02d".format(hrs, mins, rem) else "%02d:%02d".format(mins, rem)
     }
 
-    AlertDialog(
+    val searchQuery = remember(chapter.title, subjectName) {
+        java.net.URLEncoder.encode("${chapter.title} $subjectName oneshot lecture", "UTF-8")
+    }
+    val youtubeSearchUrl = android.net.Uri.Builder()
+        .scheme("https")
+        .authority("m." + "youtube.com")
+        .appendPath("results")
+        .appendQueryParameter("search_query", "${chapter.title} $subjectName oneshot lecture")
+        .build()
+        .toString()
+    
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        title = {
-            Column {
-                Text(chapter.title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                Text(
-                    "$subjectName • In-App Lecture & Timestamp Notes",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = extra.primaryAccent
-                )
-            }
-        },
-        text = {
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedTextField(
-                        value = youtubeInput,
-                        onValueChange = { youtubeInput = it },
-                        placeholder = { Text("Paste YouTube URL or 11-char ID", style = MaterialTheme.typography.bodySmall) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Button(
-                        onClick = {
-                            extractYouTubeId(youtubeInput)?.let { id ->
-                                activeVideoId = id
-                                currentSeconds = 0
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = chapter.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "$subjectName • Distraction-Free Study Mode",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = extra.primaryAccent
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(
+                            onClick = {
+                                onMarkOneshotDone()
+                                onDismiss()
                             }
+                        ) {
+                            Text("Mark Done", color = extra.success)
                         }
-                    ) {
-                        Text("Load")
+                        TextButton(onClick = onDismiss) {
+                            Text("Close")
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = showSearchBrowser && activeVideoId == null,
+                        onClick = {
+                            activeVideoId = null
+                            showSearchBrowser = true
+                        },
+                        label = { Text("Find Lectures") }
+                    )
+                    FilterChip(
+                        selected = !showSearchBrowser && activeVideoId == null,
+                        onClick = {
+                            activeVideoId = null
+                            showSearchBrowser = false
+                        },
+                        label = { Text("Paste Link / ID") }
+                    )
+                    if (activeVideoId != null) {
+                        FilterChip(
+                            selected = true,
+                            onClick = {
+                                activeVideoId = null
+                                showSearchBrowser = true
+                            },
+                            label = { Text("Change Lecture") }
+                        )
                     }
                 }
 
                 if (activeVideoId != null) {
                     val vid = activeVideoId!!
-                    val iframeHtml = remember(vid) {
-                        """
-                        <!DOCTYPE html>
-                        <html>
-                        <body style="margin:0;background:#000;">
-                        <div id="player"></div>
-                        <script src="https://youtube.com"></script>
-                        <script>
-                          var player;
-                          function onYouTubeIframeAPIReady() {
-                            player = new YT.Player('player', {
-                              height: '190',
-                              width: '100%',
-                              videoId: '$vid',
-                              playerVars: { 'playsinline': 1, 'rel': 0 }
-                            });
-                          }
-                          function getCurrentSec() {
-                            return (player && player.getCurrentTime) ? Math.floor(player.getCurrentTime()) : 0;
-                          }
-                        </script>
-                        </body>
-                        </html>
-                        """.trimIndent()
-                    }
-
-                    var webViewRef by remember { mutableStateOf<android.webkit.WebView?>(null) }
+                    val embedUrl = android.net.Uri.Builder()
+                        .scheme("https")
+                        .authority("www." + "youtube.com")
+                        .appendPath("embed")
+                        .appendPath(vid)
+                        .appendQueryParameter("autoplay", "1")
+                        .appendQueryParameter("playsinline", "1")
+                        .appendQueryParameter("rel", "0")
+                        .build()
+                        .toString()
 
                     androidx.compose.ui.viewinterop.AndroidView(
                         factory = { ctx ->
@@ -894,87 +942,169 @@ private fun YouTubeTimestampPlayerDialog(
                                 settings.javaScriptEnabled = true
                                 settings.domStorageEnabled = true
                                 settings.mediaPlaybackRequiresUserGesture = false
-                                loadDataWithBaseURL("https://youtube.com", iframeHtml, "text/html", "UTF-8", null)
-                                webViewRef = this
+                                settings.loadWithOverviewMode = true
+                                settings.useWideViewPort = true
+                                webChromeClient = android.webkit.WebChromeClient()
+                                webViewClient = android.webkit.WebViewClient()
+                                loadUrl(embedUrl, mapOf("Referer" to "https://youtube.com"))
                             }
                         },
                         update = { view ->
-                            webViewRef = view
+                            if (view.url != embedUrl) {
+                                view.loadUrl(embedUrl, mapOf("Referer" to "https://youtube.com"))
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(190.dp)
+                            .height(225.dp)
                     )
+                } else if (showSearchBrowser) {
+                    Text(
+                        text = "Tap any lecture below to open it in the clean timestamp player:",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                    androidx.compose.ui.viewinterop.AndroidView(
+                        factory = { ctx ->
+                            android.webkit.WebView(ctx).apply {
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                webChromeClient = android.webkit.WebChromeClient()
+                                webViewClient = object : android.webkit.WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(
+                                        view: android.webkit.WebView?,
+                                        request: android.webkit.WebResourceRequest?
+                                    ): Boolean {
+                                        val clickedUrl = request?.url?.toString().orEmpty()
+                                        val foundId = extractYouTubeId(clickedUrl)
+                                        if (foundId != null) {
+                                            activeVideoId = foundId
+                                            return true
+                                        }
+                                        return false
+                                    }
 
+                                    override fun doUpdateVisitedHistory(
+                                        view: android.webkit.WebView?,
+                                        url: String?,
+                                        isReload: Boolean
+                                    ) {
+                                        super.doUpdateVisitedHistory(view, url, isReload)
+                                        val foundId = extractYouTubeId(url.orEmpty())
+                                        if (foundId != null && activeVideoId == null) {
+                                            activeVideoId = foundId
+                                        }
+                                    }
+                                }
+                                loadUrl(youtubeSearchUrl)
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    )
+                } else {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedTextField(
-                            value = noteDraft,
-                            onValueChange = { noteDraft = it },
-                            placeholder = { Text("Note at current time...", style = MaterialTheme.typography.bodySmall) },
+                            value = urlInput,
+                            onValueChange = { urlInput = it },
+                            placeholder = { Text("Paste YouTube link or video ID") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
                         Button(
                             onClick = {
-                                val textToSave = noteDraft.trim().ifEmpty { "Key concept point" }
-                                val view = webViewRef
-                                if (view != null) {
-                                    view.evaluateJavascript("getCurrentSec()") { rawSec ->
-                                        val sec = rawSec?.trim('"')?.toIntOrNull() ?: currentSeconds
-                                        currentSeconds = sec
-                                        val stampedLine = "[${formatTimestamp(sec)}] $textToSave"
-                                        val updated = if (notesText.isBlank()) stampedLine else "$notesText\n$stampedLine"
-                                        notesText = updated
-                                        noteDraft = ""
-                                        onSaveTimestampNote(updated)
-                                    }
+                                extractYouTubeId(urlInput)?.let { id ->
+                                    activeVideoId = id
                                 }
                             }
                         ) {
-                            Text("+ Stamp")
+                            Text("Play")
                         }
                     }
-                } else {
-                    Text(
-                        "Paste any YouTube lecture link above to watch inside Lakshya without distractions and bookmark timestamped notes.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
 
-                if (notesText.isNotBlank()) {
-                    Text(
-                        "Saved Chapter Notes:",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = extra.primaryAccent
-                    )
-                    Text(
-                        notesText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 5
-                    )
+                if (activeVideoId != null || !showSearchBrowser) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (activeVideoId != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Lecture Timer: ${formatTimestamp(elapsedSeconds)}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = extra.primaryAccent
+                                )
+                                TextButton(onClick = { isTimerRunning = !isTimerRunning }) {
+                                    Text(if (isTimerRunning) "Pause Timer" else "Resume Timer")
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = noteDraft,
+                                onValueChange = { noteDraft = it },
+                                placeholder = { Text("Write formula or key concept...") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                onClick = {
+                                    val textToSave = noteDraft.trim().ifEmpty { "Key concept point" }
+                                    val prefix = if (activeVideoId != null) "[${formatTimestamp(elapsedSeconds)}] " else "• "
+                                    val updated = if (notesText.isBlank()) "$prefix$textToSave" else "$notesText\n$prefix$textToSave"
+                                    notesText = updated
+                                    noteDraft = ""
+                                    onSaveTimestampNote(updated)
+                                }
+                            ) {
+                                Text("+ Save")
+                            }
+                        }
+
+                        Text(
+                            text = "Chapter Timestamp Notes",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = extra.primaryAccent
+                        )
+
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                            shape = MaterialTheme.shapes.medium
+                        ) {
+                            Text(
+                                text = notesText.ifBlank { "No notes saved for ${chapter.title} yet. Tap + Save while watching!" },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                    }
                 }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onMarkOneshotDone()
-                    onDismiss()
-                }
-            ) {
-                Text("Mark Oneshot Done")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
             }
         }
-    )
+    }
 }
