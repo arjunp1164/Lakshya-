@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.rounded.CameraAlt
