@@ -158,7 +158,6 @@ fun ArjunaScreen(
                 Spacer(modifier = Modifier.width(4.dp))
                 Text("Memory")
             }
-        }
 
         // Quick Prompts Row
         LazyRow(
