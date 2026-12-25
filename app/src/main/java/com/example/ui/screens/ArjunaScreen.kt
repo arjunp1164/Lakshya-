@@ -468,6 +468,7 @@ fun ArjunaScreen(
                             )
                         }
                     }
+              }
         }
         // Composer
         Row(
