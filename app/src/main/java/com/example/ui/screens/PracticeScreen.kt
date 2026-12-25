@@ -74,6 +74,7 @@ fun PracticeScreen(
     var mockStartedAt by remember { mutableStateOf<Long?>(null) }
     var mockFinished by remember { mutableStateOf(false) }
     var remainingMillis by remember { mutableLongStateOf(MOCK_DURATION_MILLIS) }
+    var showFlashcards by remember { mutableStateOf(false) }
 
     LaunchedEffect(mockStartedAt, mockFinished) {
         val startedAt = mockStartedAt ?: return@LaunchedEffect
@@ -122,6 +123,34 @@ fun PracticeScreen(
                 Text("Back to syllabus")
             }
         }
+                item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = !showFlashcards,
+                    onClick = { showFlashcards = false },
+                    label = { Text("MCQ Practice", maxLines = 1) }
+                )
+                FilterChip(
+                    selected = showFlashcards,
+                    onClick = { showFlashcards = true },
+                    label = { Text("Formula Flashcards", maxLines = 1) }
+                )
+            }
+        }
+
+        if (showFlashcards) {
+            item {
+                FormulaFlashcardDeck(
+                    chapterTitle = chapter.title,
+                    rawNotes = chapter.note,
+                    onClose = { showFlashcards = false }
+                )
+            }
+        }
+    
         item {
             LakshyaCard(accentGlow = true) {
                 Column(
@@ -491,6 +520,97 @@ private fun AnswerExplanation(question: PracticeQuestion, selectedOption: Int) {
                         if (copiedPrompt) "Prompt copied! Open Arjuna & paste"
                         else "Ask Arjuna Why I Missed This"
                     )
+                }
+            }
+        }
+    }
+}
+@Composable
+private fun FormulaFlashcardDeck(
+    chapterTitle: String,
+    rawNotes: String,
+    onClose: () -> Unit
+) {
+    val extra = LocalLakshyaColors.current
+    val cards = remember(rawNotes) {
+        rawNotes.lines()
+            .map { it.replace(Regex("^\\[\\d{1,2}:\\d{2}(:\\d{2})?\\]\\s*"), "").trim() }
+            .filter { it.isNotBlank() }
+            .ifEmpty {
+                listOf(
+                    "Core definitions & fundamental laws of $chapterTitle",
+                    "Key formulas, units & dimensional checks for $chapterTitle",
+                    "Common exam traps & boundary conditions in $chapterTitle"
+                )
+            }
+    }
+    var index by remember { mutableStateOf(0) }
+    var flipped by remember { mutableStateOf(false) }
+
+    LakshyaCard(accentGlow = true) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Flashcard ${index + 1} of ${cards.size}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = extra.primaryAccent
+                )
+                TextButton(onClick = onClose) {
+                    Text("Close")
+                }
+            }
+
+            Surface(
+                onClick = { flipped = !flipped },
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(140.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    Text(
+                        text = if (flipped) cards[index] else "Tap card to reveal Formula / Note #${index + 1}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        flipped = false
+                        index = (index + 1) % cards.size
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Review Again", maxLines = 1)
+                }
+                Button(
+                    onClick = {
+                        flipped = false
+                        index = (index + 1) % cards.size
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Mastered ✓", maxLines = 1)
                 }
             }
         }
