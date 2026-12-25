@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.ThumbUp
@@ -160,18 +161,51 @@ fun ArjunaScreen(
         }
 
         // Quick Prompts Row
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(quickPrompts) { prompt ->
-                SuggestionChip(
-                    onClick = {
-                        if (streamState is ArjunaStreamState.Idle || streamState is ArjunaStreamState.Error) {
-                            onSendPrompt(prompt)
-                        }
-                    },
-                    label = { Text(prompt, maxLines = 1) }
-                )
-            }
-        }
+        LazyRow(
+           modifier = Modifier
+               .fillMaxWidth()
+               .padding(vertical = 4.dp),
+           horizontalArrangement = Arrangement.spacedBy(8.dp),
+           contentPadding = PaddingValues(horizontal = 2.dp)
+       ) {
+           items(quickPrompts) { prompt ->
+               val isReady = streamState is ArjunaStreamState.Idle || streamState !is ArjunaStreamState.Streaming
+
+               Surface(
+                   onClick = {
+                       if (isReady) {
+                           onSendPrompt(prompt)
+                       }
+                   },
+                   enabled = isReady,
+                   shape = CircleShape,
+                   color = extra.primaryAccent.copy(alpha = 0.12f),
+                   border = BorderStroke(
+                      width = 1.dp,
+                      color = extra.primaryAccent.copy(alpha = if (isReady) 0.45f else 0.15f)
+                   )
+               ) {
+                   Row(
+                       modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                       verticalAlignment = Alignment.CenterVertically,
+                       horizontalArrangement = Arrangement.spacedBy(6.dp)
+                   ) {
+                       Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = extra.primaryAccent,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                             text = prompt,
+                             style = MaterialTheme.typography.labelMedium,
+                             color = MaterialTheme.colorScheme.onSurface,
+                             maxLines = 1
+                        )
+                     }
+                  }
+               }
+
 
         // Chat Stream
         LazyColumn(
