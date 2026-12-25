@@ -89,6 +89,7 @@ class ArjunaAiRepository {
             Subject: $subject
             Topic: $topic
             Difficulty: $difficulty
+            ${if (examTrack.contains("MHT-CET", ignoreCase = true)) "Style: Authentic MHT-CET question (Maharashtra HSC State Board syllabus, solvable in 45-60 seconds, formula or concept-application based)." else ""}
             Write a fresh question; do not reproduce or claim it is from a real past examination.
             Provide exactly four concise answer options and one correct answer.
             FORMATTING RULES (STRICT):
@@ -123,12 +124,24 @@ class ArjunaAiRepository {
                 "- [${lesson.category}] Avoid: ${lesson.mistakeSummary} -> Do instead: ${lesson.correctionText}"
             }
         }
-
+        val isCet = profile?.examTrack?.contains("MHT-CET", ignoreCase = true) == true
+        val cetModeBlock = if (isCet) {
+            """
+            MHT-CET SPEED-SOLVING MODE (ACTIVE):
+            - Exam Format: 150 questions in 180 minutes, ZERO negative marking, 80% Class 12 & 20% Class 11 Maharashtra State Board (HSC) syllabus.
+            - Always start solutions with a ⚡ 15-Second Shortcut / Trick (dimensional check, value substitution, option elimination, or direct HSC formula) before showing brief standard steps.
+            - Prioritize Maharashtra HSC textbook definitions, diagrams, and standard values.
+            - End numerical/MCQ answers with a 🎯 Smart Elimination / Guessing Tip since there is NO negative marking in MHT-CET.
+            """.trimIndent()
+        } else {
+            ""
+        }
+        
         return """
             You are ARJUNA, an intelligent, encouraging competitive-exam study mentor built inside the Lakshya (Target) Android app.
             Lakshya was created by Adiraj Patil.
             You help students master JEE, NEET, CA, UPSC, GATE, CAT, SSC, and custom exams.
-
+            $cetModeBlock
             APP GUIDE KNOWLEDGE (use accurately when asked how to use Lakshya):
             - Dashboard tab: Overall mastery ring across 4 stages, streak counter, exam countdown, reminder banner, quick actions, 4-stage funnel, 7-day study bar chart, daily goals checklist, and unlockable milestones.
             - Syllabus tab: Filter by subject, search chapters, add/edit/delete subjects & chapters, load editable exam templates (JEE, NEET, CA, UPSC, GATE, CAT, SSC), and toggle 4 completion sections on every chapter: Oneshot, Notes, DPP, and PYQs.
