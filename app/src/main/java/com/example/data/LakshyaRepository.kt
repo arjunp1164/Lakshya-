@@ -240,7 +240,12 @@ class LakshyaRepository(private val db: FirebaseFirestore) {
             val clean = updates.filterValues { it != null }.toMutableMap()
             clean["updatedAt"] = FieldValue.serverTimestamp()
             userDoc(uid).update(clean).await()
+            val newTrack = clean["examTrack"] as? String
+           if (!newTrack.isNullOrBlank() && newTrack != currentProfile?.examTrack) {
+                resetAndLoadExamTemplate(uid, newTrack)
+            }
 
+            
             // Keep leaderboard projection aligned
             if (currentProfile != null) {
                 val lbUpdates = mutableMapOf<String, Any>("updatedAt" to FieldValue.serverTimestamp())
@@ -261,7 +266,18 @@ class LakshyaRepository(private val db: FirebaseFirestore) {
             Result.failure(e)
         }
     }
-
+    private suspend fun resetAndLoadExamTemplate(uid: String, newTrack: String) {
+        val oldSubjects = userDoc(uid).collection("subjects").get().await()
+        val oldChapters = userDoc(uid).collection("chapters").get().await()
+        val deleteBatch = db.batch()
+        oldSubjects.documents.forEach { deleteBatch.delete(it.reference) }
+        oldChapters.documents.forEach { deleteBatch.delete(it.reference) }
+        if (!oldSubjects.isEmpty || !oldChapters.isEmpty) {
+            deleteBatch.commit().await()
+        }
+        loadExamTemplate(newTrack)
+    }
+    
     suspend fun loadExamTemplate(examTrack: String): Result<Unit> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
         val path = "users/$uid/subjects"
