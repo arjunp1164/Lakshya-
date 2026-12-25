@@ -107,28 +107,49 @@ fun ArjunaScreen(
     var scannedSolution by remember { mutableStateOf<String?>(null) }
     var scanError by remember { mutableStateOf<String?>(null) }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var tempPhotoUri by remember { mutableStateOf<android.net.Uri?>(null) }
+
     val snapDoubtLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.TakePicturePreview()
-    ) { bitmap ->
-        if (bitmap != null) {
+        contract = androidx.activity.result.contract.ActivityResultContracts.TakePicture()
+    ) { success ->
+        val uri = tempPhotoUri
+        if (success && uri != null) {
             isScanningDoubt = true
             scanError = null
+            scannedSolution = null
             scope.launch {
                 try {
+                    val fullBitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { stream ->
+                            val raw = android.graphics.BitmapFactory.decodeStream(stream) ?: return@use null
+                            val maxDim = 1600
+                            val scale = minOf(1f, maxDim.toFloat() / maxOf(raw.width, raw.height))
+                            if (scale < 1f) {
+                                android.graphics.Bitmap.createScaledBitmap(
+                                    raw,
+                                    (raw.width * scale).toInt(),
+                                    (raw.height * scale).toInt(),
+                                    true
+                                )
+                            } else raw
+                        }
+                    } ?: throw IllegalStateException("Could not read captured photo")
                     val answer = aiRepo.solveDoubtFromImage(
-                        bitmap = bitmap,
-                        examTrack = profile.examTrack.ifBlank { "JEE" },
+                        bitmap = fullBitmap,
+                        examTrack = profile.examTrack,
                         questionHint = input.trim()
                     )
                     scannedSolution = answer
                 } catch (e: Exception) {
-                    scanError = e.message ?: "Could not scan photo. Try again."
+                    scanError = e.localizedMessage ?: "Failed to solve image doubt"
                 } finally {
                     isScanningDoubt = false
                 }
             }
         }
     }
+
     
     LaunchedEffect(prefillPrompt) {
         if (!prefillPrompt.isNullOrBlank()) {
@@ -432,10 +453,22 @@ fun ArjunaScreen(
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     } else if (scanError != null) {
                         Text(scanError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    } else if (scannedSolution != null) {
-                        Text(scannedSolution!!, style = MaterialTheme.typography.bodyMedium)
+                                        } else if (scannedSolution != null) {
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 280.dp)
+                                .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                        ) {
+                            Text(
+                                text = scannedSolution!!,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
-                }
+
+                
             }
         }
         
@@ -446,7 +479,17 @@ fun ArjunaScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
                         IconButton(
-                onClick = { snapDoubtLauncher.launch(null) },
+                                    onClick = {
+                        val photoFile = java.io.File(context.cacheDir, "doubt_${System.currentTimeMillis()}.jpg")
+                        val uri = androidx.core.content.FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            photoFile
+                        )
+                        tempPhotoUri = uri
+                        snapDoubtLauncher.launch(uri)
+                    },
+
                 enabled = !isScanningDoubt
             ) {
                 Icon(
