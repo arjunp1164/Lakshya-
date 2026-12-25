@@ -801,13 +801,39 @@ private fun YouTubeTimestampPlayerDialog(
     onDismiss: () -> Unit
 ) {
     val extra = LocalLakshyaColors.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val activity = remember(context) {
+        var ctx = context
+        while (ctx is android.content.ContextWrapper) {
+            if (ctx is android.app.Activity) break
+            ctx = ctx.baseContext
+        }
+        ctx as? android.app.Activity
+    }
+
     var activeVideoId by remember { mutableStateOf<String?>(null) }
     var urlInput by remember { mutableStateOf("") }
     var showSearchBrowser by remember { mutableStateOf(true) }
+    var isLandscapeFull by remember { mutableStateOf(false) }
     var elapsedSeconds by remember(activeVideoId) { mutableStateOf(0) }
     var isTimerRunning by remember(activeVideoId) { mutableStateOf(true) }
     var noteDraft by remember { mutableStateOf("") }
     var notesText by remember(chapter.id) { mutableStateOf(chapter.note) }
+
+    fun setLandscape(enable: Boolean) {
+        isLandscapeFull = enable
+        activity?.requestedOrientation = if (enable) {
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
 
     LaunchedEffect(activeVideoId, isTimerRunning) {
         if (activeVideoId != null && isTimerRunning) {
@@ -832,9 +858,6 @@ private fun YouTubeTimestampPlayerDialog(
         return if (hrs > 0) "%d:%02d:%02d".format(hrs, mins, rem) else "%02d:%02d".format(mins, rem)
     }
 
-    val searchQuery = remember(chapter.title, subjectName) {
-        java.net.URLEncoder.encode("${chapter.title} $subjectName oneshot lecture", "UTF-8")
-    }
     val youtubeSearchUrl = android.net.Uri.Builder()
         .scheme("https")
         .authority("m." + "youtube.com")
@@ -842,10 +865,16 @@ private fun YouTubeTimestampPlayerDialog(
         .appendQueryParameter("search_query", "${chapter.title} $subjectName oneshot lecture")
         .build()
         .toString()
-    
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+
+    androidx.compose.ui.window.Popup(
+        onDismissRequest = {
+            if (isLandscapeFull) setLandscape(false) else onDismiss()
+        },
+        properties = androidx.compose.ui.window.PopupProperties(
+            focusable = true,
+            dismissOnBackPress = true,
+            usePlatformDefaultWidth = false
+        )
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -854,75 +883,79 @@ private fun YouTubeTimestampPlayerDialog(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
+                    .then(
+                        if (isLandscapeFull) Modifier
+                        else Modifier.statusBarsPadding().navigationBarsPadding()
+                    )
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = chapter.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = "$subjectName • Distraction-Free Study Mode",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = extra.primaryAccent
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(
-                            onClick = {
-                                onMarkOneshotDone()
-                                onDismiss()
+                if (!isLandscapeFull) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = chapter.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "$subjectName • Distraction-Free Study Mode",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = extra.primaryAccent
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(
+                                onClick = {
+                                    onMarkOneshotDone()
+                                    onDismiss()
+                                }
+                            ) {
+                                Text("Mark Done", color = extra.success)
                             }
-                        ) {
-                            Text("Mark Done", color = extra.success)
-                        }
-                        TextButton(onClick = onDismiss) {
-                            Text("Close")
+                            TextButton(onClick = onDismiss) {
+                                Text("Close")
+                            }
                         }
                     }
-                }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = showSearchBrowser && activeVideoId == null,
-                        onClick = {
-                            activeVideoId = null
-                            showSearchBrowser = true
-                        },
-                        label = { Text("Find Lectures") }
-                    )
-                    FilterChip(
-                        selected = !showSearchBrowser && activeVideoId == null,
-                        onClick = {
-                            activeVideoId = null
-                            showSearchBrowser = false
-                        },
-                        label = { Text("Paste Link / ID") }
-                    )
-                    if (activeVideoId != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         FilterChip(
-                            selected = true,
+                            selected = showSearchBrowser && activeVideoId == null,
                             onClick = {
                                 activeVideoId = null
                                 showSearchBrowser = true
                             },
-                            label = { Text("Change Lecture") }
+                            label = { Text("Find", maxLines = 1) }
                         )
+                        FilterChip(
+                            selected = !showSearchBrowser && activeVideoId == null,
+                            onClick = {
+                                activeVideoId = null
+                                showSearchBrowser = false
+                            },
+                            label = { Text("Paste Link", maxLines = 1) }
+                        )
+                        if (activeVideoId != null) {
+                            FilterChip(
+                                selected = true,
+                                onClick = {
+                                    activeVideoId = null
+                                    showSearchBrowser = true
+                                },
+                                label = { Text("Change", maxLines = 1) }
+                            )
+                        }
                     }
                 }
 
@@ -939,28 +972,63 @@ private fun YouTubeTimestampPlayerDialog(
                         .build()
                         .toString()
 
-                    androidx.compose.ui.viewinterop.AndroidView(
-                        factory = { ctx ->
-                            android.webkit.WebView(ctx).apply {
-                                settings.javaScriptEnabled = true
-                                settings.domStorageEnabled = true
-                                settings.mediaPlaybackRequiresUserGesture = false
-                                settings.loadWithOverviewMode = true
-                                settings.useWideViewPort = true
-                                webChromeClient = android.webkit.WebChromeClient()
-                                webViewClient = android.webkit.WebViewClient()
-                                loadUrl(embedUrl, mapOf("Referer" to "https://youtube.com"))
-                            }
-                        },
-                        update = { view ->
-                            if (view.url != embedUrl) {
-                                view.loadUrl(embedUrl, mapOf("Referer" to "https://youtube.com"))
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(225.dp)
-                    )
+                    Box(
+                        modifier = if (isLandscapeFull) {
+                            Modifier.fillMaxSize()
+                        } else {
+                            Modifier.fillMaxWidth().height(225.dp)
+                        }
+                    ) {
+                        androidx.compose.ui.viewinterop.AndroidView(
+                            factory = { ctx ->
+                                android.webkit.WebView(ctx).apply {
+                                    setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+                                    setBackgroundColor(android.graphics.Color.BLACK)
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    settings.mediaPlaybackRequiresUserGesture = false
+                                    settings.loadWithOverviewMode = true
+                                    settings.useWideViewPort = true
+                                    webChromeClient = object : android.webkit.WebChromeClient() {
+                                        override fun onShowCustomView(
+                                            view: android.view.View?,
+                                            callback: CustomViewCallback?
+                                        ) {
+                                            setLandscape(true)
+                                        }
+
+                                        override fun onHideCustomView() {
+                                            setLandscape(false)
+                                        }
+                                    }
+                                    webViewClient = android.webkit.WebViewClient()
+                                    loadUrl(embedUrl, mapOf("Referer" to ("https://www." + "youtube.com")))
+                                }
+                            },
+                            update = { view ->
+                                if (view.url != embedUrl) {
+                                    view.loadUrl(embedUrl, mapOf("Referer" to ("https://www." + "youtube.com")))
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+
+                        Surface(
+                            onClick = { setLandscape(!isLandscapeFull) },
+                            color = androidx.compose.ui.graphics.Color(0xAA000000),
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(10.dp)
+                        ) {
+                            Text(
+                                text = if (isLandscapeFull) "Exit Landscape" else "Landscape ⛶",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = androidx.compose.ui.graphics.Color.White,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
                 } else if (showSearchBrowser) {
                     Text(
                         text = "Tap any lecture below to open it in the clean timestamp player:",
@@ -971,6 +1039,7 @@ private fun YouTubeTimestampPlayerDialog(
                     androidx.compose.ui.viewinterop.AndroidView(
                         factory = { ctx ->
                             android.webkit.WebView(ctx).apply {
+                                setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                                 settings.javaScriptEnabled = true
                                 settings.domStorageEnabled = true
                                 webChromeClient = android.webkit.WebChromeClient()
@@ -1034,7 +1103,7 @@ private fun YouTubeTimestampPlayerDialog(
                     }
                 }
 
-                if (activeVideoId != null || !showSearchBrowser) {
+                if (!isLandscapeFull && (activeVideoId != null || !showSearchBrowser)) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
