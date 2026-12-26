@@ -63,40 +63,71 @@ fun LakshyaTheme(
     val secondary by animateColorAsState(accentPreset.secondary, tween(350), label = "secondary")
     val container by animateColorAsState(accentPreset.container, tween(350), label = "container")
 
-    val colorScheme = darkColorScheme(
-        primary = primary,
-        onPrimary = accentPreset.onPrimary,
-        primaryContainer = container,
-        onPrimaryContainer = primary,
-        secondary = secondary,
-        onSecondary = accentPreset.onPrimary,
-        secondaryContainer = ObsidianSurfaceHigh,
-        onSecondaryContainer = ObsidianTextPrimary,
-        tertiary = StageOneshotColor,
-        background = ObsidianBg,
-        onBackground = ObsidianTextPrimary,
-        surface = ObsidianSurface,
-        onSurface = ObsidianTextPrimary,
-        surfaceVariant = ObsidianSurfaceElevated,
-        onSurfaceVariant = ObsidianTextSecondary,
-        surfaceContainerLowest = ObsidianBg,
-        surfaceContainerLow = ObsidianSurface,
-        surfaceContainer = ObsidianSurfaceElevated,
-        surfaceContainerHigh = ObsidianSurfaceHigh,
-        surfaceContainerHighest = Color(0xFF283248),
-        outline = ObsidianBorder,
-        outlineVariant = Color(0xFF1F2739),
-        error = LakshyaDanger,
-        onError = Color.White
-    )
+        val isDark = ThemeModeState.shouldUseDarkTheme()
+
+    val colorScheme = if (isDark) {
+        darkColorScheme(
+            primary = primary,
+            onPrimary = accentPreset.onPrimary,
+            primaryContainer = container,
+            onPrimaryContainer = primary,
+            secondary = secondary,
+            onSecondary = accentPreset.onSecondary,
+            secondaryContainer = ObsidianSurfaceHigh,
+            onSecondaryContainer = ObsidianTextPrimary,
+            tertiary = StageOneshotColor,
+            background = ObsidianBg,
+            onBackground = ObsidianTextPrimary,
+            surface = ObsidianSurface,
+            onSurface = ObsidianTextPrimary,
+            surfaceVariant = ObsidianSurfaceElevated,
+            onSurfaceVariant = ObsidianTextMuted,
+            surfaceContainerLowest = ObsidianBg,
+            surfaceContainerLow = ObsidianSurface,
+            surfaceContainer = ObsidianSurfaceElevated,
+            surfaceContainerHigh = ObsidianSurfaceHigh,
+            surfaceContainerHighest = Color(0xFF283044),
+            outline = ObsidianBorder,
+            outlineVariant = Color(0xFF1F2738),
+            error = LakshyaDanger,
+            onError = Color.White
+        )
+    } else {
+        androidx.compose.material3.lightColorScheme(
+            primary = primary,
+            onPrimary = Color.White,
+            primaryContainer = primary.copy(alpha = 0.14f),
+            onPrimaryContainer = primary,
+            secondary = secondary,
+            onSecondary = Color.White,
+            secondaryContainer = Color(0xFFE2E8F0),
+            onSecondaryContainer = Color(0xFF0F172A),
+            tertiary = StageOneshotColor,
+            background = Color(0xFFF8FAFC),
+            onBackground = Color(0xFF0F172A),
+            surface = Color(0xFFFFFFFF),
+            onSurface = Color(0xFF0F172A),
+            surfaceVariant = Color(0xFFF1F5F9),
+            onSurfaceVariant = Color(0xFF475569),
+            surfaceContainerLowest = Color(0xFFFFFFFF),
+            surfaceContainerLow = Color(0xFFF8FAFC),
+            surfaceContainer = Color(0xFFF1F5F9),
+            surfaceContainerHigh = Color(0xFFE2E8F0),
+            surfaceContainerHighest = Color(0xFFCBD5E1),
+            outline = Color(0xFFCBD5E1),
+            outlineVariant = Color(0xFFE2E8F0),
+            error = LakshyaDanger,
+            onError = Color.White
+        )
+    }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val window = (view.context as Activity).window
             WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = false
-                isAppearanceLightNavigationBars = false
+                isAppearanceLightStatusBars = !isDark
+                isAppearanceLightNavigationBars = !isDark
             }
         }
     }
@@ -105,16 +136,21 @@ fun LakshyaTheme(
         accentPreset = accentPreset,
         primaryAccent = primary,
         secondaryAccent = secondary,
-        cardBorder = ObsidianBorder,
-        surfaceElevated = ObsidianSurfaceElevated,
-        surfaceHigh = ObsidianSurfaceHigh,
-        textMuted = ObsidianTextMuted
+        cardBorder = if (isDark) ObsidianBorder else Color(0xFFE2E8F0),
+        surfaceElevated = if (isDark) ObsidianSurfaceElevated else Color(0xFFFFFFFF),
+        surfaceHigh = if (isDark) ObsidianSurfaceHigh else Color(0xFFF1F5F9),
+        textMuted = if (isDark) ObsidianTextMuted else Color(0xFF64748B)
     )
 
     CompositionLocalProvider(LocalLakshyaColors provides extra) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = LakshyaTypography,
+            shapes = LakshyaShapes,
+            content = content
+        )
+    }
+}
             shapes = LakshyaShapes,
             content = content
         )
