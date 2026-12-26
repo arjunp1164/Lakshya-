@@ -1,4 +1,4 @@
-package com.arjun.lakshya.ui.theme
+package com.example.ui.theme
 
 import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
