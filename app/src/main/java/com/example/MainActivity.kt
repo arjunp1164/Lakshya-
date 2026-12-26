@@ -113,6 +113,7 @@ appCheckPrefs.edit().putString("com.google.firebase.appcheck.debug.DEBUG_SECRET"
         val firebaseConfigured = configureAppCheck(this, intent)
         StudyReminderScheduler.ensureChannel(this)
         enableEdgeToEdge()
+        com.lakshya.app.ui.theme.ThemeModeState.init(this)
 
         setContent {
             if (firebaseConfigured) {
@@ -126,7 +127,7 @@ appCheckPrefs.edit().putString("com.google.firebase.appcheck.debug.DEBUG_SECRET"
 
 @Composable
 private fun FirebaseConfigurationRequired() {
-    LakshyaTheme {
+    LakshyaTheme(darkTheme = com.lakshya.app.ui.theme.ThemeModeState.shouldUseDarkTheme()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
