@@ -113,7 +113,7 @@ appCheckPrefs.edit().putString("com.google.firebase.appcheck.debug.DEBUG_SECRET"
         val firebaseConfigured = configureAppCheck(this, intent)
         StudyReminderScheduler.ensureChannel(this)
         enableEdgeToEdge()
-        com.lakshya.app.ui.theme.ThemeModeState.init(this)
+        com.example.ui.theme.ThemeModeState.init(this)
 
         setContent {
             if (firebaseConfigured) {
@@ -127,7 +127,7 @@ appCheckPrefs.edit().putString("com.google.firebase.appcheck.debug.DEBUG_SECRET"
 
 @Composable
 private fun FirebaseConfigurationRequired() {
-    LakshyaTheme(darkTheme = com.lakshya.app.ui.theme.ThemeModeState.shouldUseDarkTheme()) {
+    LakshyaTheme(darkTheme = com.example.ui.theme.ThemeModeState.shouldUseDarkTheme()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -166,7 +166,10 @@ private fun LakshyaRootApp() {
     }
 
     if (currentUser == null) {
-        LakshyaTheme(accentPreset = previewTheme) {
+        LakshyaTheme(
+    darkTheme = com.example.ui.theme.ThemeModeState.shouldUseDarkTheme(),
+    accentPreset = previewTheme
+) {
             AuthScreen(
                 onAuthSuccess = { currentUser = Firebase.auth.currentUser }
             )
@@ -245,7 +248,10 @@ private fun AuthenticatedLakshyaApp(
         else -> previewTheme
     }
 
-    LakshyaTheme(accentPreset = resolvedTheme) {
+    LakshyaTheme(
+    darkTheme = com.example.ui.theme.ThemeModeState.shouldUseDarkTheme(),
+    accentPreset = resolvedTheme
+) {
         when (val pState = profileState) {
             is UiState.Loading -> {
                 Box(
