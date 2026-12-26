@@ -5,7 +5,7 @@ on:
     branches:
       - main
       - master
-      -V5-clean
+      - V5-clean
     tags:
       - 'v*'
       - 'V*'
