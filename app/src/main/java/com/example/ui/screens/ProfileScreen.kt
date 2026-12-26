@@ -121,7 +121,10 @@ fun ProfileScreen(
                 StreakBadge(streakDays = profile.streakDays)
             }
         }
-
+        item {
+            com.arjun.lakshya.ui.theme.ThemeModeSelectorCard()
+        }
+        
         // Custom Accent Theme Picker
         item {
             LakshyaCard {
