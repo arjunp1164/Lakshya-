@@ -127,7 +127,7 @@ appCheckPrefs.edit().putString("com.google.firebase.appcheck.debug.DEBUG_SECRET"
 
 @Composable
 private fun FirebaseConfigurationRequired() {
-    LakshyaTheme(darkTheme = com.example.ui.theme.ThemeModeState.shouldUseDarkTheme()) {
+    LakshyaTheme(accentPreset = previewTheme) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -167,7 +167,6 @@ private fun LakshyaRootApp() {
 
     if (currentUser == null) {
         LakshyaTheme(
-    darkTheme = com.example.ui.theme.ThemeModeState.shouldUseDarkTheme(),
     accentPreset = previewTheme
 ) {
             AuthScreen(
@@ -249,7 +248,6 @@ private fun AuthenticatedLakshyaApp(
     }
 
     LakshyaTheme(
-    darkTheme = com.example.ui.theme.ThemeModeState.shouldUseDarkTheme(),
     accentPreset = resolvedTheme
 ) {
         when (val pState = profileState) {
